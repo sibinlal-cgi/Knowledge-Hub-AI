@@ -6,7 +6,6 @@ plugins {
 
 group = 'com.marvin'
 version = '0.0.1-SNAPSHOT'
-description = 'Marvin Developer Onboarding'
 
 java {
 	toolchain {
@@ -14,38 +13,15 @@ java {
 	}
 }
 
-configurations {
-	compileOnly {
-		extendsFrom annotationProcessor
-	}
-}
-
 repositories {
 	mavenCentral()
 }
 
-ext {
-	set('springAiVersion', "1.0.3")
-}
-
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-web'
-	implementation 'org.flywaydb:flyway-core'
-	implementation 'org.flywaydb:flyway-mysql'
-	implementation 'org.springframework.ai:spring-ai-starter-model-openai'
-	compileOnly 'org.projectlombok:lombok'
-	runtimeOnly 'com.mysql:mysql-connector-j'
-	annotationProcessor 'org.projectlombok:lombok'
-	testImplementation 'org.springframework.boot:spring-boot-starter-test'
-	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-}
-
-dependencyManagement {
-	imports {
-		mavenBom "org.springframework.ai:spring-ai-bom:${springAiVersion}"
-	}
-}
-
-tasks.named('test') {
-	useJUnitPlatform()
+	implementation 'org.apache.pdfbox:pdfbox:2.0.27'
+	implementation 'org.apache.poi:poi:5.2.3'
+	implementation 'org.apache.poi:poi-ooxml:5.2.3'
+	implementation 'com.squareup.okhttp3:okhttp:4.10.0'
+	implementation 'org.json:json:20230227'
 }

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Marvin Onboarding</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 0; }
+        #chat-container {
+            max-width: 600px;
+            margin: 50px auto;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            height: 80vh;
+        }
+        #chat-header {
+            background: #007bff;
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+        }
+        #chat-messages {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+        }
+        .message { margin: 10px 0; }
+        .user { text-align: right; color: #007bff; }
+        .bot { text-align: left; color: #28a745; }
+        #chat-input-area {
+            display: flex;
+            border-top: 1px solid #ccc;
+        }
+        #chat-input {
+            flex: 1;
+            border: none;
+            padding: 15px;
+            font-size: 14px;
+        }
+        #chat-send {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 15px 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        #chat-send:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+<div id="chat-container">
+    <div id="chat-header">🤖 Marvin Onboarding</div>
+    <div id="chat-messages">
+        <div class="message bot">Hi, I’m Marvin – your onboarding assistant. You can ask me about company policies, handbooks, or FAQs.</div>
+    </div>
+    <div id="chat-input-area">
+        <input type="text" id="chat-input" placeholder="Type a message..." />
+        <button id="chat-send">Send</button>
+    </div>
+</div>
+
+<script>
+    const messages = document.getElementById("chat-messages");
+    const input = document.getElementById("chat-input");
+    const sendBtn = document.getElementById("chat-send");
+
+    function addMessage(text, sender) {
+        const msg = document.createElement("div");
+        msg.className = "message " + sender;
+        msg.innerText = text;
+        messages.appendChild(msg);
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+    sendBtn.onclick = async () => {
+        const text = input.value.trim();
+        if (!text) return;
+        addMessage(text, "user");
+        input.value = "";
+
+        const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: text
+        });
+        addMessage(await response.text(), "bot");
+    };
+</script>
+</body>
+</html>
