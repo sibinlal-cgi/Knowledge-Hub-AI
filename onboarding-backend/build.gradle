@@ -24,4 +24,6 @@ dependencies {
 	implementation 'org.apache.poi:poi-ooxml:5.2.3'
 	implementation 'com.squareup.okhttp3:okhttp:4.10.0'
 	implementation 'org.json:json:20230227'
+
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 }
