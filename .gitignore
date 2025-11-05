@@ -10,16 +10,24 @@
 *.bin
 *.MF
 
+# --- Exceptions for Gradle wrapper JAR ---
+!onboarding-backend/gradle/wrapper/gradle-wrapper.jar
+
 ####################
 # Gradle
-#################
+####################
 .gradle/
 build/
-!gradle/wrapper/gradle-wrapper.jar
 out/
 
+# --- Allow Gradle wrapper files ---
+!onboarding-backend/gradlew
+!onboarding-backend/gradlew.bat
+!onboarding-backend/gradle/wrapper/gradle-wrapper.properties
+!onboarding-backend/gradle/wrapper/gradle-wrapper.jar
+
 ################
-# Intllj files
+# IntelliJ IDEA files
 ################
 .idea/
 *.iml
@@ -27,9 +35,8 @@ out/
 *.ipr
 
 ##################
-# Test reports
-###################
+# Test reports and temporary build artifacts
+##################
 reports/
 test-results/
 resolvedMainClassName
-
