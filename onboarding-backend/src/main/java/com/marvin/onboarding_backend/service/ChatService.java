@@ -15,12 +15,18 @@ public class ChatService {
     private DocumentService documentService;
 
     public String getResponse(String userMessage) throws IOException {
-        String context = documentService.getExtractedText();
-
-        if (context == null || context.isBlank()) {
-            throw new IOException("No onboarding documents found.");
+        if (userMessage == null || userMessage.isBlank()) {
+            throw new IOException("Empty user message");
         }
 
+        // Retrieve top-k relevant passages from onboarding docs
+        String context = documentService.getTopKRelevant(userMessage, 3);
+
+        if (context == null || context.isBlank()) {
+            throw new IOException("No onboarding documents found or no relevant passages.");
+        }
+
+        // Send the user question + the retrieved context to OpenAIService
         return openAIService.askQuestion(userMessage, context);
     }
 }
