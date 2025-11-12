@@ -39,20 +39,6 @@ function appendMessage(sender, text) {
     chatbox.appendChild(messageDiv);
     chatbox.scrollTop = chatbox.scrollHeight;
 }
-
-function simulateTyping(callback) {
-    const chatbox = document.getElementById("chatbox");
-    const typingDiv = document.createElement("div");
-    typingDiv.className = "message bot";
-    typingDiv.innerHTML = `<div class="avatar"></div><div class="text">Typing...</div>`;
-    chatbox.appendChild(typingDiv);
-    chatbox.scrollTop = chatbox.scrollHeight;
-
-    setTimeout(() => {
-        chatbox.removeChild(typingDiv);
-        callback();
-    }, 1000);
-}
 window.onload = function () {
     appendMessage("bot", "👋 Hi there! I'm your onboarding assistant. Ask me anything to get started.");
 };
