@@ -1,42 +1,134 @@
-###############################
-# Java and Spring Boot backend
-###############################
+# -----------------------
+# Java / Spring Boot
+# -----------------------
+# Compiled class files
 *.class
+
+# Packaged archives
 *.jar
 *.war
 *.ear
-*.log
-*.tmp
-*.bin
-*.MF
 
-# --- Exceptions for Gradle wrapper JAR ---
-!onboarding-backend/gradle/wrapper/gradle-wrapper.jar
-
-####################
-# Gradle
-####################
+# Build directories
 .gradle/
 build/
 out/
 
-# --- Allow Gradle wrapper files ---
+# Temporary files
+*.log
+*.tmp
+*.bin
+*.MF
+resolvedMainClassName
+
+# Spring Boot / Gradle wrapper exceptions (keep the wrapper)
+!onboarding-backend/gradle/wrapper/gradle-wrapper.jar
 !onboarding-backend/gradlew
 !onboarding-backend/gradlew.bat
 !onboarding-backend/gradle/wrapper/gradle-wrapper.properties
-!onboarding-backend/gradle/wrapper/gradle-wrapper.jar
 
-################
-# IntelliJ IDEA files
-################
+# -----------------------
+# IDEs
+# -----------------------
+# IntelliJ
 .idea/
 *.iml
 *.iws
 *.ipr
 
-##################
-# Test reports and temporary build artifacts
-##################
+# VS Code
+.vscode/
+
+# Eclipse
+.project
+.classpath
+.settings/
+
+# -----------------------
+# OS files
+# -----------------------
+.DS_Store
+Thumbs.db
+
+# -----------------------
+# Secrets / keys / certs
+# -----------------------
+# Don't commit keystores, private keys, certs or env files
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.crt
+*.pem
+*.key
+.env
+.env.*    # other env variants
+
+# If you created a local truststore for dev, ensure it is ignored
+mytruststore.jks
+
+# -----------------------
+# Node / frontend
+# -----------------------
+node_modules/
+npm-debug.log*
+yarn-error.log*
+yarn-debug.log*
+
+# -----------------------
+# Python
+# -----------------------
+__pycache__/
+*.py[cod]
+*.pyo
+
+# -----------------------
+# Containers / Docker
+# -----------------------
+docker-compose.override.yml
+.env.*.local
+**/docker-compose.override.yml
+docker-compose.*.yml
+
+# -----------------------
+# CI / coverage / reports
+# -----------------------
+coverage/
+*.lcov
 reports/
 test-results/
-resolvedMainClassName
+coverage.xml
+*.junit.xml
+
+# -----------------------
+# Misc / editors / backups
+# -----------------------
+*.swp
+*~
+*.bak
+*.orig
+*.tmp
+
+# -----------------------
+# Large binary files / LFS candidates
+# -----------------------
+# If you have big assets, consider git-lfs instead of committing them
+*.zip
+*.tar.gz
+*.exe
+*.dll
+*.so
+
+# -----------------------
+# Local scripts / runtime files
+# -----------------------
+/scripts/local-*.sh
+/scripts/local-*.ps1
+
+# -----------------------
+# Helpful note for contributors
+# -----------------------
+# If a repo file is already tracked by git (committed) then .gitignore won't remove it.
+# To remove tracked files after updating .gitignore:
+#   git rm -r --cached <path>
+#   git commit -m "Remove ignored files"
