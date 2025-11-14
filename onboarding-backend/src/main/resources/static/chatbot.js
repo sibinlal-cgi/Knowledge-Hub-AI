@@ -1,3 +1,25 @@
+function simulateTyping(callback) {
+    const chatbox = document.getElementById("chatbox");
+    const typingDiv = document.createElement("div");
+    typingDiv.className = "message bot typing";
+
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+
+    const textDiv = document.createElement("div");
+    textDiv.className = "text typing-text";
+
+    typingDiv.appendChild(avatar);
+    typingDiv.appendChild(textDiv);
+    chatbox.appendChild(typingDiv);
+    chatbox.scrollTop = chatbox.scrollHeight;
+
+    setTimeout(() => {
+        typingDiv.remove();
+        callback();
+    }, 1000);
+}
+
 function sendMessage() {
     const input = document.getElementById("userInput");
     const message = input.value.trim();
@@ -17,6 +39,15 @@ function sendMessage() {
         });
 }
 
+// ✅ FORMAT TIMESTAMP WITHOUT SECONDS
+function getFormattedTime() {
+    return new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+    });
+}
+
 function appendMessage(sender, text) {
     const chatbox = document.getElementById("chatbox");
     const messageDiv = document.createElement("div");
@@ -31,7 +62,7 @@ function appendMessage(sender, text) {
 
     const timestamp = document.createElement("div");
     timestamp.className = "timestamp";
-    timestamp.textContent = new Date().toLocaleTimeString();
+    timestamp.textContent = getFormattedTime();  // ⬅️ UPDATED
 
     messageDiv.appendChild(avatar);
     messageDiv.appendChild(textDiv);
@@ -39,9 +70,11 @@ function appendMessage(sender, text) {
     chatbox.appendChild(messageDiv);
     chatbox.scrollTop = chatbox.scrollHeight;
 }
+
 window.onload = function () {
     appendMessage("bot", "👋 Hi there! I'm your onboarding assistant. Ask me anything to get started.");
 };
+
 document.getElementById("userInput").addEventListener("keydown", function (event) {
     if (event.key === "Enter") {
         event.preventDefault();
