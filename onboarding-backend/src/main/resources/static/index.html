@@ -17,10 +17,21 @@
     </div>
     <div class="right">
         <div id="chatbox"></div>
-        <div class="chat-input">
+        <!--<div class="chat-input">
             <input type="text" id="userInput" placeholder="Type your question..." />
             <button id="sendBtn" onclick="sendMessage()">Send</button>
+        </div>-->
+        <div class="chat-input">
+            <input type="text" id="userInput" placeholder="Type your question..." />
+
+            <!-- 🎤 New Mic Button -->
+            <button id="micBtn" title="Speak">
+                🎤
+            </button>
+
+            <button id="sendBtn" onclick="sendMessage()">Send</button>
         </div>
+
     </div>
 </div>
 <script src="chatbot.js"></script>
