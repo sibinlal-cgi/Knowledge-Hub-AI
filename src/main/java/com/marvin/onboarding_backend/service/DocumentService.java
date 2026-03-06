@@ -51,6 +51,7 @@ public class DocumentService {
                     }
                 });
             }
+
             System.out.println("DocumentService loaded passages: " + passages.size());
         } catch (Exception ex) {
             System.err.println("DocumentService init error: " + ex.getMessage());
@@ -73,6 +74,7 @@ public class DocumentService {
 
     private String extractTextFromStream(InputStream inputStream, String filename) throws Exception {
         String lower = filename.toLowerCase();
+
         if (lower.endsWith(".pdf")) {
             try (PDDocument document = PDDocument.load(inputStream)) {
                 return new PDFTextStripper().getText(document);
@@ -94,21 +96,33 @@ public class DocumentService {
     }
 
     public String getTopKRelevant(String query, int k) {
-        if (query == null || query.isBlank() || passages.isEmpty()) return "";
+        if (query == null || query.isBlank() || passages.isEmpty()) {
+            return "";
+        }
 
         String[] tokens = query.toLowerCase().split("\\W+");
-        Set<String> tokenSet = Arrays.stream(tokens).filter(s -> s.length() > 1).collect(Collectors.toSet());
+        Set<String> tokenSet = Arrays.stream(tokens)
+                .filter(s -> s.length() > 1)
+                .collect(Collectors.toSet());
 
         List<ScoredPassage> scored = new ArrayList<>();
         for (String p : passages) {
             String low = p.toLowerCase();
             int score = 0;
-            for (String t : tokenSet) if (low.contains(t)) score++;
-            if (score > 0) scored.add(new ScoredPassage(p, score));
+            for (String t : tokenSet) {
+                if (low.contains(t)) {
+                    score++;
+                }
+            }
+            if (score > 0) {
+                scored.add(new ScoredPassage(p, score));
+            }
         }
 
         if (scored.isEmpty()) {
-            return passages.stream().limit(Math.max(1, k)).collect(Collectors.joining("\n\n"));
+            return passages.stream()
+                    .limit(Math.max(1, k))
+                    .collect(Collectors.joining("\n\n"));
         }
 
         List<String> top = scored.stream()
@@ -122,8 +136,20 @@ public class DocumentService {
     }
 
     private static class ScoredPassage {
-        private final String text; private final int score;
-        ScoredPassage(String t, int s) { text = t; score = s; }
-        public String getText() { return text; } public int getScore() { return score; }
+        private final String text;
+        private final int score;
+
+        ScoredPassage(String t, int s) {
+            text = t;
+            score = s;
+        }
+
+        public String getText() {
+            return text;
+        }
+
+        public int getScore() {
+            return score;
+        }
     }
 }

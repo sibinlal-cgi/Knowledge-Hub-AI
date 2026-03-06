@@ -1,0 +1,242 @@
+/* chatbot.css - Smooth single-motion shrink */
+
+:root {
+  --bg: #0f172a;
+  --panel: #0f172a;
+  --border: #1e293b;
+  --bubble: #1e293b;
+  --user-bubble: #334155;
+  --muted: #94a3b8;
+  --accent: #3b82f6;
+  --text: #e2e8f0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Segoe UI', Roboto, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+}
+
+/* Layout */
+.container {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---------------- LEFT PANEL ---------------- */
+
+.left {
+  flex: 1 1 0%;
+  min-width: 300px;
+  background-color: var(--panel);
+  padding: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+
+  transition:
+    flex-basis 0.8s cubic-bezier(0.4, 0, 0.2, 1),
+    padding 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Shrunk state */
+.left.hidden {
+  flex-basis: 27%;
+  min-width: 210px;
+  padding: 22px;
+}
+
+/* Text animations (visual only, no layout shift) */
+.left h1,
+.left p {
+  transform-origin: left center;
+  transition:
+    transform 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.4s ease;
+}
+
+.left.hidden h1 {
+  transform: scale(0.72);
+  opacity: 0.95;
+}
+
+.left.hidden p {
+  transform: scale(0.85);
+  opacity: 0.85;
+}
+
+.left h1 {
+  font-size: 2.2rem;
+  margin: 0 0 6px;   /* reduced gap */
+  color: #ffffff;
+  line-height: 1.05;
+}
+
+
+.left p {
+  font-size: 1.05rem;
+  line-height: 1.55;
+  color: #cbd5e1;
+  max-width: 680px;
+  margin-top: 0;    /* ensures no extra gap */
+}
+
+
+/* ---------------- RIGHT PANEL ---------------- */
+
+.right {
+  flex: 1 1 0%;
+  min-width: 350px;
+  background-color: var(--panel);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  gap: 12px;
+  min-height: 0;
+
+  transition:
+    flex-basis 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.right.expanded {
+  flex-basis: 73%;
+}
+
+/* ---------------- CHAT ---------------- */
+
+#chatbox {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  padding: 18px;
+  background-color: #071028;
+  border-radius: 10px;
+}
+
+.message {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+  max-width: 85%;
+  align-items: flex-end;
+  word-break: break-word;
+}
+
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.03);
+  flex-shrink: 0;
+}
+
+.message.bot {
+  align-self: flex-start;
+}
+
+.message.user {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.message .text {
+  background-color: var(--bubble);
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.02);
+  line-height: 1.35;
+}
+
+.message.user .text {
+  background-color: var(--user-bubble);
+}
+
+/* Typing indicator */
+.message.typing .text {
+  font-style: italic;
+  opacity: 0.9;
+}
+
+.typing-text::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  box-shadow: 10px 0 0 var(--muted), 20px 0 0 var(--muted);
+  animation: typing-dots 1s linear infinite;
+}
+
+@keyframes typing-dots {
+  0% { opacity: 0.2; }
+  30% { opacity: 1; }
+  60% { opacity: 0.6; }
+  100% { opacity: 0.2; }
+}
+
+/* ---------------- INPUT ---------------- */
+
+.chat-input {
+  display: flex;
+  gap: 12px;
+}
+
+#userInput {
+  flex: 1;
+  padding: 14px;
+  font-size: 1rem;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background-color: #061226;
+  color: var(--text);
+  outline: none;
+}
+
+#userInput:focus {
+  border-color: var(--accent);
+}
+
+#sendBtn {
+  padding: 12px 18px;
+  font-size: 1rem;
+  background-color: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* ---------------- RESPONSIVE ---------------- */
+
+@media (max-width: 768px) {
+  .container {
+    flex-direction: column;
+  }
+
+  .left,
+  .right {
+    flex-basis: auto !important;
+    min-width: 100%;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
