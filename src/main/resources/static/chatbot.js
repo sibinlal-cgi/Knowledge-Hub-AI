@@ -1,4 +1,8 @@
 // Track if the user has interacted
+if(!localStorage.getItem("chatUser")){
+window.location.href="/login.html";
+}
+
 let hasInteracted = false;
 
 function hideLeftPanel() {
@@ -53,8 +57,13 @@ function sendMessage() {
 
   fetch("/chat", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message })
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      username: localStorage.getItem("chatUser"),
+      message: message
+    })
   })
     .then(res => res.text())
     .then(response => {
@@ -120,4 +129,12 @@ if (inputElement) {
       sendMessage();
     }
   });
+}
+
+function logout(){
+
+localStorage.removeItem("chatUser");
+
+window.location.href="/login.html";
+
 }

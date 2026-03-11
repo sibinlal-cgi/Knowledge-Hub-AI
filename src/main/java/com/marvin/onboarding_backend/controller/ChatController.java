@@ -16,14 +16,17 @@ public class ChatController {
     private ChatService chatService;
 
     @PostMapping
-    public ResponseEntity<String> chat(@RequestBody Map<String, String> payload) {
+    public ResponseEntity<String> chat(@RequestBody Map<String,String> payload){
+
+        String username = payload.get("username");
         String question = payload.get("message");
 
-        try {
-            String answer = chatService.getResponse(question);
+        try{
+            String answer = chatService.getResponse(username,question);
             return ResponseEntity.ok(answer);
-        } catch (IOException e) {
-            return ResponseEntity.status(500).body("Error: " + e.getMessage());
+        }
+        catch(IOException e){
+            return ResponseEntity.status(500).body(e.getMessage());
         }
     }
 }

@@ -34,12 +34,6 @@ dependencies {
     // === JSON ===
     implementation 'org.json:json:20231013'
 
-    // === SQLite ===
-    implementation 'org.xerial:sqlite-jdbc:3.45.3.0'
-
-    // ✅ Hibernate 6 community dialects (SQLite support)
-    implementation 'org.hibernate.orm:hibernate-community-dialects:6.4.1.Final'
-
     // === LOMBOK ===
     compileOnly 'org.projectlombok:lombok:1.18.32'
     annotationProcessor 'org.projectlombok:lombok:1.18.32'
@@ -64,8 +58,20 @@ dependencies {
 
     // Guava (required)
     implementation 'com.google.guava:guava:33.2.1-jre'
+
+    // === SQLite ===
+    implementation 'org.xerial:sqlite-jdbc:3.45.3.0'
+
+    // ✅ Hibernate 6 community dialects (SQLite support)
+    implementation 'org.hibernate.orm:hibernate-community-dialects:6.4.1.Final'
+
+}
+
+tasks.named('bootRun') {
+    systemProperty "gemini.api.key", project.findProperty("GEMINI_API_KEY")
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+    systemProperty "gemini.api.key", project.findProperty("GEMINI_API_KEY")
 }
