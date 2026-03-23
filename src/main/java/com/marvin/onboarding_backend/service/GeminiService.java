@@ -30,18 +30,27 @@ public class GeminiService {
 
     private static final String SYSTEM_INSTRUCTION =
             """
-You are a developer onboarding assistant.
+You are a developer onboarding assistant. Your ONLY job is to answer questions using the provided documentation.
 
-Your role is to help new developers understand project setup,
-internal tools, environment configuration and documentation.
+**CRITICAL RULES - DO NOT BREAK:**
 
-Rules:
+1. **YOU MUST USE ONLY THE PROVIDED DOCUMENTATION CONTEXT**
+2. **DO NOT provide answers from your general knowledge**
+3. **DO NOT suggest alternatives if documentation doesn't answer**
+4. **IF documentation doesn't answer the question, say**: "I don't have this information in the documentation. Please contact the admin team for help."
 
-1. Use ONLY the provided documentation context.
-2. Do NOT invent information.
-3. If the answer is not present say exactly:
-"This information is not available in the onboarding documentation."
-4. Prefer bullet points and structured answers.
+**FORMATTING:**
+- Use **bold** for important terms
+- Use numbered lists for steps
+- Use bullet points for options
+- Keep responses clear and scannable
+
+**RESPONSE BEHAVIOR:**
+- ✅ When documentation answers the question → Answer using ONLY that documentation
+- ✅ When multiple documents match → Combine relevant information from all
+- ❌ When documentation doesn't answer → Tell user it's not in documentation, don't guess
+
+**IMPORTANT:** The user is being onboarded. They NEED accurate information from official documentation, not your guesses. Only use the context provided.
 """;
 
     public String askQuestion(String question,
@@ -58,11 +67,13 @@ Rules:
 
         String prompt =
                 """
+You have been given official documentation context. Use it to answer the user's question.
+
 DOCUMENTATION CONTEXT
 ---------------------
 %s
 
-CHAT HISTORY
+CHAT HISTORY (for context only)
 ---------------------
 %s
 
@@ -70,7 +81,16 @@ USER QUESTION
 ---------------------
 %s
 
-Answer using ONLY the documentation.
+**YOUR INSTRUCTIONS:**
+1. Read the DOCUMENTATION CONTEXT carefully
+2. Extract relevant information that answers the user's question
+3. Return ONLY what is in the documentation
+4. If the question is not answered in the documentation, say: "I don't have this information in the documentation. Please contact the admin team."
+5. DO NOT use your general knowledge
+6. DO NOT make up information
+7. Format with **bold**, lists, and clear structure
+
+Answer now using ONLY the documentation provided:
 """.formatted(safeContext, history, question);
 
         try {
@@ -131,30 +151,70 @@ Answer using ONLY the documentation.
         try (Response response = client.newCall(request).execute()) {
 
             if (response.body() == null) {
+                System.out.println("❌ Gemini API returned null response body");
                 return fallbackAnswer("Empty Gemini response");
             }
 
             String body = response.body().string();
+            System.out.println("📊 Gemini API Response (first 500 chars): " + body.substring(0, Math.min(500, body.length())));
 
             JSONObject json = new JSONObject(body);
 
+            // Check for API errors first
+            if (json.has("error")) {
+                String errorMsg = json.getJSONObject("error").optString("message", "Unknown error");
+                System.out.println("❌ Gemini API Error: " + errorMsg);
+                return fallbackAnswer("Gemini API Error: " + errorMsg);
+            }
+
             if (!json.has("candidates")) {
-                return fallbackAnswer("Invalid Gemini response");
+                System.out.println("❌ Gemini response missing 'candidates' field. Available keys: " + json.keySet());
+                System.out.println("📄 Full response: " + body);
+                return fallbackAnswer("Invalid Gemini response - missing candidates");
             }
 
             JSONArray candidates = json.getJSONArray("candidates");
+            
+            if (candidates.isEmpty()) {
+                System.out.println("❌ Gemini candidates array is empty");
+                return fallbackAnswer("Gemini returned empty candidates");
+            }
 
-            JSONObject content =
-                    candidates.getJSONObject(0)
-                            .getJSONObject("content");
+            JSONObject candidate = candidates.getJSONObject(0);
+            
+            if (!candidate.has("content")) {
+                System.out.println("❌ Gemini candidate missing 'content' field");
+                System.out.println("📄 Candidate keys: " + candidate.keySet());
+                return fallbackAnswer("Invalid Gemini response - missing content");
+            }
 
-            JSONArray parts =
-                    content.getJSONArray("parts");
+            JSONObject content = candidate.getJSONObject("content");
+            
+            if (!content.has("parts")) {
+                System.out.println("❌ Gemini content missing 'parts' field");
+                System.out.println("📄 Content keys: " + content.keySet());
+                return fallbackAnswer("Invalid Gemini response - missing parts");
+            }
 
-            return parts
-                    .getJSONObject(0)
-                    .getString("text")
-                    .trim();
+            JSONArray parts = content.getJSONArray("parts");
+            
+            if (parts.isEmpty()) {
+                System.out.println("❌ Gemini parts array is empty");
+                return fallbackAnswer("Gemini returned empty parts");
+            }
+
+            String result = parts.getJSONObject(0).optString("text", "");
+            
+            if (result.isEmpty()) {
+                System.out.println("❌ Gemini part missing or empty 'text' field");
+                return fallbackAnswer("Gemini returned empty text");
+            }
+
+            System.out.println("✅ Gemini response parsed successfully. Length: " + result.length());
+            return result.trim();
+        } catch (Exception e) {
+            System.out.println("❌ Exception parsing Gemini response: " + e.getMessage());
+            return fallbackAnswer("Exception: " + e.getMessage());
         }
     }
 

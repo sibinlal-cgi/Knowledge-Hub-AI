@@ -14,6 +14,15 @@ public class InMemoryVectorStore {
 
     public void add(VectorDocument doc) {
         documents.add(doc);
+        System.out.println("📌 Added document chunk. Total documents in store: " + documents.size());
+    }
+
+    public int getDocumentCount() {
+        return documents.size();
+    }
+
+    public List<VectorDocument> getAllDocuments() {
+        return new ArrayList<>(documents);
     }
 
     public List<VectorDocument> search(List<Double> queryEmbedding, int topK) {
@@ -41,6 +50,9 @@ public class InMemoryVectorStore {
             normB += b.get(i) * b.get(i);
         }
 
+        if (normA == 0 || normB == 0) return 0;
+
         return dot / (Math.sqrt(normA) * Math.sqrt(normB));
     }
 }
+

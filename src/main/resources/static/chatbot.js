@@ -45,7 +45,10 @@ function simulateTyping(callback) {
 
 function sendMessage() {
   const input = document.getElementById("userInput");
-  const message = input.value.trim();
+  let message = input.value.trim();
+
+  // Remove any newlines from the message and collapse multiple spaces
+  message = message.replace(/\n/g, " ").replace(/\s+/g, " ");
 
   if (!message) return;
 
@@ -93,7 +96,13 @@ function appendMessage(sender, text) {
 
   const textDiv = document.createElement("div");
   textDiv.className = "text";
-  textDiv.innerHTML = text.replace(/\n/g, "<br>");
+  
+  // Use marked library to parse markdown formatting
+  if (sender === "bot") {
+    textDiv.innerHTML = marked.parse(text);
+  } else {
+    textDiv.innerHTML = text.replace(/\n/g, "<br>");
+  }
 
   const timestamp = document.createElement("div");
   timestamp.className = "timestamp";
