@@ -137,6 +137,24 @@ if (inputElement) {
       event.preventDefault();
       sendMessage();
     }
+    // Prevent Shift+Enter and Ctrl+Enter
+    if ((event.shiftKey || event.ctrlKey) && event.key === "Enter") {
+      event.preventDefault();
+    }
+  });
+  
+  // Prevent any newlines being pasted or entered
+  inputElement.addEventListener("beforeinput", function (event) {
+    if (event.data && event.data.includes("\n")) {
+      event.preventDefault();
+    }
+  });
+  
+  // Clean up any newlines in input value
+  inputElement.addEventListener("input", function (event) {
+    if (event.target.value.includes("\n")) {
+      event.target.value = event.target.value.replace(/\n/g, " ");
+    }
   });
 }
 

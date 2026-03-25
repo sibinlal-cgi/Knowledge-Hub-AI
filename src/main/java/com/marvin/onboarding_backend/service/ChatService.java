@@ -28,6 +28,9 @@ public class ChatService {
     @Autowired
     private RetrieverService retrieverService;
 
+    @Autowired
+    private ResponseCacheService responseCacheService;
+
     public String getResponse(String username, String userMessage) throws IOException {
 
         if (userMessage == null || userMessage.isBlank()) {
@@ -65,6 +68,15 @@ Reply with a number or just ask your question!""";
             userMsgLower.contains("ecu") || userMsgLower.contains("release42") || userMsgLower.contains("teo")) {
             
             System.out.println("\n🎯 APPLICATION QUERY DETECTED: " + userMessage);
+            
+            // CHECK CACHE FIRST
+            String cachedResponse = responseCacheService.getCachedResponse(userMessage);
+            if (cachedResponse != null) {
+                chatRepository.save(new ChatMessage(user, "USER", userMessage));
+                chatRepository.save(new ChatMessage(user, "BOT", cachedResponse));
+                return cachedResponse;
+            }
+            
             String context = "";
 
             try {
@@ -73,7 +85,6 @@ Reply with a number or just ask your question!""";
                 System.out.println("📖 Retrieved context length: " + context.length());
             } catch (Exception e) {
                 System.out.println("❌ RAG retrieval failed: " + e.getMessage());
-                e.printStackTrace();
             }
 
             String answer;
@@ -198,6 +209,9 @@ Would you like to contact the admin team for immediate assistance?""";
                         ""
                 );
             }
+
+            // CACHE THE RESPONSE
+            responseCacheService.cacheResponse(userMessage, answer, context);
 
             chatRepository.save(new ChatMessage(user, "USER", userMessage));
             chatRepository.save(new ChatMessage(user, "BOT", answer));
@@ -328,6 +342,14 @@ Is there anything specific you'd like me to help document before you contact the
         // RAG RETRIEVAL
         // =========================
 
+        // CHECK CACHE FIRST for general queries
+        String cachedResponse = responseCacheService.getCachedResponse(userMessage);
+        if (cachedResponse != null) {
+            chatRepository.save(new ChatMessage(user, "USER", userMessage));
+            chatRepository.save(new ChatMessage(user, "BOT", cachedResponse));
+            return cachedResponse;
+        }
+
         String context = "";
 
         try {
@@ -383,6 +405,9 @@ Would you like to contact the admin team for immediate help, or would you like t
                     historyText.toString()
             );
         }
+
+        // CACHE THE RESPONSE
+        responseCacheService.cacheResponse(userMessage, answer, context);
 
         // =========================
         // SAVE CHAT
