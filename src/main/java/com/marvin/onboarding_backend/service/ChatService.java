@@ -70,12 +70,14 @@ Reply with a number or just ask your question!""";
             System.out.println("\n🎯 APPLICATION QUERY DETECTED: " + userMessage);
             
             // CHECK CACHE FIRST
-            String cachedResponse = responseCacheService.getCachedResponse(userMessage);
+            String cacheKey = user.getUsername() + ":" + userMessage.trim().toLowerCase();
+            String cachedResponse = responseCacheService.getCachedResponse(cacheKey);
             if (cachedResponse != null) {
                 chatRepository.save(new ChatMessage(user, "USER", userMessage));
                 chatRepository.save(new ChatMessage(user, "BOT", cachedResponse));
                 return cachedResponse;
             }
+
             
             String context = "";
 
@@ -211,7 +213,7 @@ Would you like to contact the admin team for immediate assistance?""";
             }
 
             // CACHE THE RESPONSE
-            responseCacheService.cacheResponse(userMessage, answer, context);
+            responseCacheService.cacheResponse(cacheKey, answer, context);
 
             chatRepository.save(new ChatMessage(user, "USER", userMessage));
             chatRepository.save(new ChatMessage(user, "BOT", answer));

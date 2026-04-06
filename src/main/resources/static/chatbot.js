@@ -1,167 +1,142 @@
-// Track if the user has interacted
-if(!localStorage.getItem("chatUser")){
-window.location.href="/login.html";
+// -------------------- Authentication --------------------
+if (!localStorage.getItem("chatUser")) {
+    window.location.href = "/login.html";
 }
 
 let hasInteracted = false;
 
+// -------------------- Panel Animation --------------------
 function hideLeftPanel() {
-  if (!hasInteracted) {
-    hasInteracted = true;
-    const leftPanel = document.querySelector('.left');
-    const rightPanel = document.querySelector('.right');
+    if (!hasInteracted) {
+        hasInteracted = true;
+        const leftPanel = document.querySelector('.left');
+        const rightPanel = document.querySelector('.right');
 
-    if (leftPanel && rightPanel) {
-      leftPanel.classList.add('hidden');
-      rightPanel.classList.add('expanded');
-      console.log('✅ Animation triggered! Left panel hidden.');
-    } else {
-      console.error('❌ Could not find .left or .right elements');
+        if (leftPanel && rightPanel) {
+            leftPanel.classList.add('hidden');
+            rightPanel.classList.add('expanded');
+        }
     }
-  }
 }
 
+// -------------------- Typing Simulation --------------------
 function simulateTyping(callback) {
-  const chatbox = document.getElementById("chatbox");
-  const typingDiv = document.createElement("div");
-  typingDiv.className = "message bot typing";
+    const chatbox = document.getElementById("chatbox");
+    const typingDiv = document.createElement("div");
+    typingDiv.className = "message bot typing";
 
-  const avatar = document.createElement("div");
-  avatar.className = "avatar";
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
 
-  const textDiv = document.createElement("div");
-  textDiv.className = "text typing-text";
+    const textDiv = document.createElement("div");
+    textDiv.className = "text typing-text";
 
-  typingDiv.appendChild(avatar);
-  typingDiv.appendChild(textDiv);
-  chatbox.appendChild(typingDiv);
-  chatbox.scrollTop = chatbox.scrollHeight;
+    typingDiv.appendChild(avatar);
+    typingDiv.appendChild(textDiv);
+    chatbox.appendChild(typingDiv);
+    chatbox.scrollTop = chatbox.scrollHeight;
 
-  setTimeout(() => {
-    typingDiv.remove();
-    callback();
-  }, 1000);
+    setTimeout(() => {
+        typingDiv.remove();
+        callback();
+    }, 1000);
 }
 
+// -------------------- Send Message --------------------
 function sendMessage() {
-  const input = document.getElementById("userInput");
-  let message = input.value.trim();
+    const input = document.getElementById("userInput");
+    let message = input.value.trim();
+    message = message.replace(/\n/g, " ").replace(/\s+/g, " ");
+    if (!message) return;
 
-  // Remove any newlines from the message and collapse multiple spaces
-  message = message.replace(/\n/g, " ").replace(/\s+/g, " ");
+    hideLeftPanel();
+    appendMessage("user", message);
+    input.value = "";
 
-  if (!message) return;
-
-  // Hide left panel on first interaction
-  hideLeftPanel();
-
-  appendMessage("user", message);
-  input.value = "";
-
-  fetch("/chat", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      username: localStorage.getItem("chatUser"),
-      message: message
+    fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            username: localStorage.getItem("chatUser"),
+            message: message
+        })
     })
-  })
     .then(res => res.text())
-    .then(response => {
-      simulateTyping(() => appendMessage("bot", response));
-    })
-    .catch(error => {
-      console.error('Error:', error);
-      appendMessage("bot", "Sorry, I encountered an error. Please try again.");
-    });
+    .then(response => simulateTyping(() => appendMessage("bot", response)))
+    .catch(error => appendMessage("bot", "Sorry, I encountered an error. Please try again."));
 }
 
+// -------------------- Append Message --------------------
 function getFormattedTime() {
-  return new Date().toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true
-  });
+    return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
 function appendMessage(sender, text) {
-  const chatbox = document.getElementById("chatbox");
-  const messageDiv = document.createElement("div");
-  messageDiv.className = `message ${sender}`;
+    const chatbox = document.getElementById("chatbox");
+    const messageDiv = document.createElement("div");
+    messageDiv.className = `message ${sender}`;
 
-  const avatar = document.createElement("div");
-  avatar.className = "avatar";
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
 
-  const textDiv = document.createElement("div");
-  textDiv.className = "text";
-  
-  // Use marked library to parse markdown formatting
-  if (sender === "bot") {
-    textDiv.innerHTML = marked.parse(text);
-  } else {
-    textDiv.innerHTML = text.replace(/\n/g, "<br>");
-  }
+    const textDiv = document.createElement("div");
+    textDiv.className = "text";
 
-  const timestamp = document.createElement("div");
-  timestamp.className = "timestamp";
-  timestamp.textContent = getFormattedTime();
+    if (sender === "bot") { textDiv.innerHTML = marked.parse(text); }
+    else { textDiv.innerHTML = text.replace(/\n/g, "<br>"); }
 
-  messageDiv.appendChild(avatar);
-  messageDiv.appendChild(textDiv);
-  messageDiv.appendChild(timestamp);
-  chatbox.appendChild(messageDiv);
-  chatbox.scrollTop = chatbox.scrollHeight;
+    const timestamp = document.createElement("div");
+    timestamp.className = "timestamp";
+    timestamp.textContent = getFormattedTime();
+
+    messageDiv.appendChild(avatar);
+    messageDiv.appendChild(textDiv);
+    messageDiv.appendChild(timestamp);
+    chatbox.appendChild(messageDiv);
+    chatbox.scrollTop = chatbox.scrollHeight;
 }
 
-window.onload = function () {
-  console.log('🚀 Chatbot loaded successfully!');
-  appendMessage("bot", "👋 Hi there! I'm your onboarding assistant. Ask me anything to get started.");
+// -------------------- Mic Button --------------------
+const micBtn = document.getElementById("micBtn");
+micBtn.addEventListener("click", () => {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+        alert("Your browser does not support speech recognition."); return;
+    }
 
-  // Add focus event listener to trigger animation when clicking input
-  const userInput = document.getElementById("userInput");
-  if (userInput) {
-    userInput.addEventListener("focus", hideLeftPanel);
-    console.log('✅ Focus event listener attached');
-  } else {
-    console.error('❌ Could not find userInput element');
-  }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    micBtn.disabled = true;
+    micBtn.textContent = "🎙️ Listening...";
+    recognition.start();
+
+    recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        document.getElementById("userInput").value = transcript;
+        sendMessage();
+    };
+
+    recognition.onerror = () => { micBtn.disabled = false; micBtn.textContent = "🎤"; };
+    recognition.onend = () => { micBtn.disabled = false; micBtn.textContent = "🎤"; };
+});
+
+// -------------------- Onload --------------------
+window.onload = function () {
+    appendMessage("bot", "👋 Hi there! I'm your onboarding assistant. Ask me anything to get started.");
+    document.getElementById("userInput").addEventListener("focus", hideLeftPanel);
 };
 
-// Add Enter key support
+// -------------------- Enter Key --------------------
 const inputElement = document.getElementById("userInput");
-if (inputElement) {
-  inputElement.addEventListener("keydown", function (event) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      sendMessage();
-    }
-    // Prevent Shift+Enter and Ctrl+Enter
-    if ((event.shiftKey || event.ctrlKey) && event.key === "Enter") {
-      event.preventDefault();
-    }
-  });
-  
-  // Prevent any newlines being pasted or entered
-  inputElement.addEventListener("beforeinput", function (event) {
-    if (event.data && event.data.includes("\n")) {
-      event.preventDefault();
-    }
-  });
-  
-  // Clean up any newlines in input value
-  inputElement.addEventListener("input", function (event) {
-    if (event.target.value.includes("\n")) {
-      event.target.value = event.target.value.replace(/\n/g, " ");
-    }
-  });
-}
+inputElement.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") { event.preventDefault(); sendMessage(); }
+    if ((event.shiftKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); }
+});
+inputElement.addEventListener("beforeinput", e => { if (e.data?.includes("\n")) e.preventDefault(); });
+inputElement.addEventListener("input", e => { e.target.value = e.target.value.replace(/\n/g, " "); });
 
-function logout(){
-
-localStorage.removeItem("chatUser");
-
-window.location.href="/login.html";
-
-}
+// -------------------- Logout --------------------
+function logout() { localStorage.removeItem("chatUser"); window.location.href = "/login.html"; }
