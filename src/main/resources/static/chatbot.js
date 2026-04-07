@@ -11,7 +11,6 @@ function hideLeftPanel() {
         hasInteracted = true;
         const leftPanel = document.querySelector('.left');
         const rightPanel = document.querySelector('.right');
-
         if (leftPanel && rightPanel) {
             leftPanel.classList.add('hidden');
             rightPanel.classList.add('expanded');
@@ -73,25 +72,46 @@ function getFormattedTime() {
 
 function appendMessage(sender, text) {
     const chatbox = document.getElementById("chatbox");
+
+    // Outer wrapper
     const messageDiv = document.createElement("div");
     messageDiv.className = `message ${sender}`;
 
+    // Avatar
     const avatar = document.createElement("div");
     avatar.className = "avatar";
 
+    // Bubble wrapper (text + timestamp stacked vertically)
+    const bubbleWrapper = document.createElement("div");
+    bubbleWrapper.className = "bubble-wrapper";
+
+    // Text bubble
     const textDiv = document.createElement("div");
     textDiv.className = "text";
+    if (sender === "bot") {
+        textDiv.innerHTML = marked.parse(text);
+    } else {
+        textDiv.innerHTML = text.replace(/\n/g, "<br>");
+    }
 
-    if (sender === "bot") { textDiv.innerHTML = marked.parse(text); }
-    else { textDiv.innerHTML = text.replace(/\n/g, "<br>"); }
-
+    // Timestamp
     const timestamp = document.createElement("div");
     timestamp.className = "timestamp";
     timestamp.textContent = getFormattedTime();
 
-    messageDiv.appendChild(avatar);
-    messageDiv.appendChild(textDiv);
-    messageDiv.appendChild(timestamp);
+    bubbleWrapper.appendChild(textDiv);
+    bubbleWrapper.appendChild(timestamp);
+
+    if (sender === "bot") {
+        // Avatar LEFT, bubble RIGHT
+        messageDiv.appendChild(avatar);
+        messageDiv.appendChild(bubbleWrapper);
+    } else {
+        // Bubble LEFT of avatar (avatar on far right)
+        messageDiv.appendChild(bubbleWrapper);
+        messageDiv.appendChild(avatar);
+    }
+
     chatbox.appendChild(messageDiv);
     chatbox.scrollTop = chatbox.scrollHeight;
 }
@@ -125,7 +145,7 @@ micBtn.addEventListener("click", () => {
 
 // -------------------- Onload --------------------
 window.onload = function () {
-    appendMessage("bot", "👋 Hi there! I'm your onboarding assistant. Ask me anything to get started.");
+    appendMessage("bot", "👋 Hi there! I'm MARV1N's onboarding assistant. Ask me anything to get started.");
     document.getElementById("userInput").addEventListener("focus", hideLeftPanel);
 };
 
