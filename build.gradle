@@ -58,12 +58,8 @@ dependencies {
 
     // Guava (required)
     implementation 'com.google.guava:guava:33.2.1-jre'
-
-    // === SQLite ===
-    implementation 'org.xerial:sqlite-jdbc:3.45.3.0'
-
-    // ✅ Hibernate 6 community dialects (SQLite support)
-    implementation 'org.hibernate.orm:hibernate-community-dialects:6.4.1.Final'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    runtimeOnly 'org.postgresql:postgresql'
 
 }
 

@@ -3,6 +3,7 @@ package com.marvin.onboarding_backend.rag.ingestion;
 import com.marvin.onboarding_backend.rag.embedding.EmbeddingService;
 import com.marvin.onboarding_backend.rag.model.VectorDocument;
 import com.marvin.onboarding_backend.rag.vectorstore.InMemoryVectorStore;
+import com.marvin.onboarding_backend.service.EmbeddingPersistenceService;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.extractor.XWPFWordExtractor;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +22,7 @@ public class DocumentIngestionService {
     private final ChunkingService chunkingService;
     private final EmbeddingService embeddingService;
     private final InMemoryVectorStore vectorStore;
+    private final EmbeddingPersistenceService persistenceService;
 
     @Value("${marvin.docs.path}")
     private String docsPath;
@@ -28,113 +30,146 @@ public class DocumentIngestionService {
     public DocumentIngestionService(
             ChunkingService chunkingService,
             EmbeddingService embeddingService,
-            InMemoryVectorStore vectorStore) {
+            InMemoryVectorStore vectorStore,
+            EmbeddingPersistenceService persistenceService) {
 
         this.chunkingService = chunkingService;
         this.embeddingService = embeddingService;
         this.vectorStore = vectorStore;
+        this.persistenceService = persistenceService;
     }
 
     @PostConstruct
     public void ingestDocuments() {
 
         try {
-
             File folder = new File(docsPath);
-            System.out.println("📂 Original docs path from config: " + docsPath);
-            System.out.println("📂 Resolved to absolute path: " + folder.getAbsolutePath());
-            System.out.println("📂 Path exists: " + folder.exists());
-            System.out.println("📂 Is directory: " + folder.isDirectory());
-            
-            if (!folder.exists()) {
-                System.out.println("❌ ERROR: Docs folder does not exist at: " + folder.getAbsolutePath());
-                System.out.println("💡 Current working directory: " + System.getProperty("user.dir"));
+            System.out.println("📂 Docs path: " + folder.getAbsolutePath());
+
+            if (!folder.exists() || !folder.isDirectory()) {
+                System.out.println("❌ Docs folder does not exist: " + folder.getAbsolutePath());
                 return;
             }
 
             File[] files = folder.listFiles();
-
-            if (files == null) {
+            if (files == null || files.length == 0) {
                 System.out.println("❌ No files found in docs folder!");
                 return;
             }
 
-            System.out.println("📄 Found " + files.length + " files");
-            int chunkCount = 0;
-            int apiEmbeddingCount = 0;
-            int fallbackEmbeddingCount = 0;
+            System.out.println("📄 Found " + files.length + " files to process");
+
+            int loadedFromDB = 0;
+            int freshlyEmbedded = 0;
+            int skipped = 0;
 
             for (File file : files) {
 
                 if (file.getName().startsWith("~$")) {
                     System.out.println("⏭️  Skipping temp file: " + file.getName());
+                    skipped++;
                     continue;
                 }
 
-                System.out.println("📖 Processing: " + file.getName());
+                String fileName = file.getName();
+                System.out.println("\n📖 Processing: " + fileName);
+
+                // ── STEP 1: Read file content ────────────────────────────
                 String content;
+                try {
+                    content = extractContent(file);
+                } catch (Exception e) {
+                    System.out.println("❌ Failed to read file: " + fileName + " → " + e.getMessage());
+                    skipped++;
+                    continue;
+                }
 
-                if (file.getName().endsWith(".docx")) {
+                if (content == null || content.isBlank()) {
+                    System.out.println("⚠️  Empty content in: " + fileName + ", skipping.");
+                    skipped++;
+                    continue;
+                }
 
-                    try (FileInputStream fis = new FileInputStream(file);
-                         XWPFDocument doc = new XWPFDocument(fis);
-                         XWPFWordExtractor extractor = new XWPFWordExtractor(doc)) {
+                // ── STEP 2: Compute file-level hash ONCE ────────────────
+                // This is the MD5 of the FULL file content.
+                // All chunks will store this same hash so we can detect file changes.
+                String fileHash = persistenceService.computeFileHash(content);
 
-                        content = extractor.getText();
-                        System.out.println("   ✓ Extracted " + content.length() + " characters");
+                // ── STEP 3: Check DB ─────────────────────────────────────
+                boolean alreadyInDB = persistenceService.hasEmbeddingsForSource(fileName);
+                boolean contentChanged = alreadyInDB && persistenceService.hasContentChanged(fileName, content);
+
+                if (alreadyInDB && !contentChanged) {
+                    // ✅ Already embedded and unchanged — load from DB, no API call
+                    System.out.println("   ✅ Found in DB — loading embeddings (no API call)");
+                    List<VectorDocument> cachedDocs = persistenceService.loadFromDB(fileName);
+                    for (VectorDocument doc : cachedDocs) {
+                        vectorStore.add(doc);
                     }
+                    loadedFromDB += cachedDocs.size();
 
                 } else {
-                    content = Files.readString(file.toPath());
-                    System.out.println("   ✓ Read " + content.length() + " characters");
-                }
 
-                List<String> chunks = chunkingService.chunkDocument(content);
-                System.out.println("   ✓ Created " + chunks.size() + " chunks");
+                    if (contentChanged) {
+                        System.out.println("   🔄 Content changed — re-embedding: " + fileName);
+                        persistenceService.deleteEmbeddingsForSource(fileName);
+                    } else {
+                        System.out.println("   🆕 New file — embedding for first time: " + fileName);
+                    }
 
-                for (String chunk : chunks) {
+                    // ── STEP 4: Chunk → Embed → Save to DB ──────────────
+                    List<String> chunks = chunkingService.chunkDocument(content);
+                    System.out.println("   ✓ Created " + chunks.size() + " chunks");
 
-                    try {
-                        List<Double> embedding = embeddingService.embed(chunk);
+                    for (String chunk : chunks) {
+                        try {
+                            List<Double> embedding = embeddingService.embed(chunk);
 
-                        // Track whether this was API or fallback embedding
-                        if (embedding != null && !embedding.isEmpty()) {
-                            // Simple heuristic: if it's 384 dims it's likely fallback, if 3072 it's API
-                            if (embedding.size() == 384) {
-                                fallbackEmbeddingCount++;
-                            } else {
-                                apiEmbeddingCount++;
-                            }
+                            // ✅ Pass fileHash (full-file MD5), NOT chunk hash
+                            persistenceService.saveChunk(fileName, chunk, embedding, fileHash);
+
+                            vectorStore.add(new VectorDocument(chunk, fileName, embedding));
+                            freshlyEmbedded++;
+
+                        } catch (IOException e) {
+                            System.out.println("❌ Error embedding chunk: " + e.getMessage() + " — skipping.");
                         }
-
-                        vectorStore.add(
-                                new VectorDocument(chunk, file.getName(), embedding)
-                        );
-
-                        chunkCount++;
-                    } catch (IOException e) {
-                        // EmbeddingService already handles fallback, so any error here means something else
-                        System.out.println("❌ Critical error processing chunk: " + e.getMessage());
-                        System.out.println("⏭️  Skipping this chunk and continuing with next...");
                     }
                 }
             }
 
+            // ── Summary ──────────────────────────────────────────────────
             System.out.println("\n" + "=".repeat(60));
-            System.out.println("✅ RAG INGESTION COMPLETED SUCCESSFULLY");
+            System.out.println("✅ INGESTION COMPLETE");
             System.out.println("=".repeat(60));
-            System.out.println("📊 Total chunks processed: " + chunkCount);
-            System.out.println("🌐 API embeddings used: " + apiEmbeddingCount);
-            System.out.println("🔧 Fallback embeddings used: " + fallbackEmbeddingCount);
-            System.out.println("📚 Vector store size: " + vectorStore.getDocumentCount() + " documents");
+            System.out.println("📦 Loaded from DB (no API):  " + loadedFromDB + " chunks");
+            System.out.println("🌐 Freshly embedded via API: " + freshlyEmbedded + " chunks");
+            System.out.println("⏭️  Skipped files:            " + skipped);
+            System.out.println("📚 Total in vector store:    " + vectorStore.getDocumentCount());
             System.out.println("=".repeat(60) + "\n");
-            
-            if (chunkCount == 0) {
-                System.out.println("⚠️  WARNING: No chunks were created! Check if documents are valid.");
-            }
 
         } catch (Exception e) {
-            System.out.println("❌ Error during document ingestion:");
+            System.out.println("❌ Critical error during ingestion: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    // ── Private helpers ───────────────────────────────────────────────
+
+    private String extractContent(File file) throws Exception {
+        String name = file.getName().toLowerCase();
+
+        if (name.endsWith(".docx")) {
+            try (FileInputStream fis = new FileInputStream(file);
+                 XWPFDocument doc = new XWPFDocument(fis);
+                 XWPFWordExtractor extractor = new XWPFWordExtractor(doc)) {
+                return extractor.getText();
+            }
+        } else if (name.endsWith(".txt") || name.endsWith(".md")) {
+            return Files.readString(file.toPath());
+        } else {
+            System.out.println("⚠️  Unsupported file type: " + file.getName());
+            return null;
         }
     }
 }
