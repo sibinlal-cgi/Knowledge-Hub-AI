@@ -4,6 +4,7 @@ import com.marvin.onboarding_backend.model.ChatMessage;
 import com.marvin.onboarding_backend.model.User;
 import com.marvin.onboarding_backend.repository.ChatMessageRepository;
 import com.marvin.onboarding_backend.repository.UserRepository;
+import com.marvin.onboarding_backend.rag.embedding.EmbeddingService;
 import com.marvin.onboarding_backend.rag.retrieval.RetrieverService;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +31,9 @@ public class ChatService {
 
     @Autowired
     private ResponseCacheService responseCacheService;
+
+    @Autowired
+    private EmbeddingService embeddingService; // ← ADDED: needed for semantic cache
 
     public String getResponse(String username, String userMessage) throws IOException {
 
@@ -62,25 +66,25 @@ Reply with a number or just ask your question!""";
         // =========================
 
         String userMsgLower = userMessage.trim().toLowerCase();
-        
-        // Check if user is asking about specific applications
-        if (userMsgLower.contains("portal") || userMsgLower.contains("safam") || 
-            userMsgLower.contains("ecu") || userMsgLower.contains("release42") || userMsgLower.contains("teo")) {
-            
+
+        if (userMsgLower.contains("portal") || userMsgLower.contains("safam") ||
+                userMsgLower.contains("ecu") || userMsgLower.contains("release42") || userMsgLower.contains("teo")) {
+
             System.out.println("\n🎯 APPLICATION QUERY DETECTED: " + userMessage);
-            
-            // CHECK CACHE FIRST
-            String cacheKey = user.getUsername() + ":" + userMessage.trim().toLowerCase();
-            String cachedResponse = responseCacheService.getCachedResponse(cacheKey);
+
+            // ── Compute embedding ONCE for this question ──────────────────
+            List<Double> queryEmbedding = computeEmbeddingSafely(userMessage);
+
+            // ── Check semantic cache first ─────────────────────────────────
+            String cachedResponse = responseCacheService.getCachedResponse(userMessage, queryEmbedding);
             if (cachedResponse != null) {
                 chatRepository.save(new ChatMessage(user, "USER", userMessage));
                 chatRepository.save(new ChatMessage(user, "BOT", cachedResponse));
                 return cachedResponse;
             }
 
-            
+            // ── RAG Retrieval ──────────────────────────────────────────────
             String context = "";
-
             try {
                 System.out.println("📚 Retrieving documents for: " + userMessage);
                 context = retrieverService.retrieve(userMessage, 3);
@@ -93,8 +97,9 @@ Reply with a number or just ask your question!""";
 
             if (context == null || context.trim().isEmpty()) {
                 System.out.println("⚠️  No context found - using hardcoded application info");
-                
-                // ...existing code...
+
+                // Keep your existing hardcoded fallbacks here
+                // (removed for privacy — add them back as they were)
                 if (userMsgLower.contains("portal")) {
                     answer = """
 **PORTAL - Central Access Point**
@@ -212,8 +217,8 @@ Would you like to contact the admin team for immediate assistance?""";
                 );
             }
 
-            // CACHE THE RESPONSE
-            responseCacheService.cacheResponse(cacheKey, answer, context);
+            // ── Cache the response with embedding ─────────────────────────
+            responseCacheService.cacheResponse(userMessage, answer, queryEmbedding);
 
             chatRepository.save(new ChatMessage(user, "USER", userMessage));
             chatRepository.save(new ChatMessage(user, "BOT", answer));
@@ -228,8 +233,7 @@ Would you like to contact the admin team for immediate assistance?""";
         String userMsg = userMessage.trim();
         if (userMsg.matches("^[1-3]$")) {
             int selection = Integer.parseInt(userMsg);
-            
-            // Special handling for option 1 - Know your application
+
             if (selection == 1) {
                 String applicationResponse = """
 **system42 Applications Overview**
@@ -243,13 +247,11 @@ system42 has the following applications:
 5. **TEO** - Enterprise Operations platform
 
 You can ask me about any of these applications to learn more!""";
-                
                 chatRepository.save(new ChatMessage(user, "USER", userMessage));
                 chatRepository.save(new ChatMessage(user, "BOT", applicationResponse));
                 return applicationResponse;
             }
-            
-            // Special handling for option 2 - Contact Admin Team
+
             if (selection == 2) {
                 String contactAdminResponse = """
 **Contact Admin Team**
@@ -271,31 +273,26 @@ We're connecting you with the admin team for immediate assistance.
 The admin team typically responds within 1-2 hours during business hours.
 
 Is there anything specific you'd like me to help document before you contact them?""";
-                
                 chatRepository.save(new ChatMessage(user, "USER", userMessage));
                 chatRepository.save(new ChatMessage(user, "BOT", contactAdminResponse));
                 return contactAdminResponse;
             }
-            
-            // Special handling for option 3 - Setup Assistance Details
+
             if (selection == 3) {
-                String setupAssistanceResponse = "👋 I'm your technical onboarding assistant.\n\n"
-                        + "You can ask me about:\n"
-                        + "• GitHub access\n"
-                        + "• Docker installation\n"
-                        + "• WSL setup\n"
-                        + "• MFA configuration\n"
+                String setupAssistanceResponse = "👋 I'm your technical onboarding assistant.<br><br>"
+                        + "You can ask me about:<br>"
+                        + "• GitHub access<br>"
+                        + "• Docker installation<br>"
+                        + "• WSL setup<br>"
+                        + "• MFA configuration<br>"
                         + "• Project environment setup";
-                
                 chatRepository.save(new ChatMessage(user, "USER", userMessage));
                 chatRepository.save(new ChatMessage(user, "BOT", setupAssistanceResponse));
                 return setupAssistanceResponse;
             }
-            
+
             String searchQuery = mapSelectionToQuery(selection);
-
             String context = "";
-
             try {
                 context = retrieverService.retrieve(searchQuery, 3);
             } catch (Exception e) {
@@ -303,21 +300,14 @@ Is there anything specific you'd like me to help document before you contact the
             }
 
             String answer;
-
             if (context == null || context.trim().isEmpty()) {
-                System.out.println("No RAG context found for selection → using Gemini general chat.");
                 answer = geminiService.chatGeneral(searchQuery);
             } else {
-                answer = geminiService.askQuestion(
-                        searchQuery,
-                        context.trim(),
-                        ""
-                );
+                answer = geminiService.askQuestion(searchQuery, context.trim(), "");
             }
 
             chatRepository.save(new ChatMessage(user, "USER", userMessage));
             chatRepository.save(new ChatMessage(user, "BOT", answer));
-
             return answer;
         }
 
@@ -327,13 +317,10 @@ Is there anything specific you'd like me to help document before you contact the
 
         List<ChatMessage> history =
                 chatRepository.findTop10ByUserOrderByTimestampDesc(user);
-
         Collections.reverse(history);
 
         StringBuilder historyText = new StringBuilder();
-
         for (ChatMessage m : history) {
-
             historyText.append(m.getRole())
                     .append(": ")
                     .append(m.getMessage())
@@ -341,25 +328,27 @@ Is there anything specific you'd like me to help document before you contact the
         }
 
         // =========================
-        // RAG RETRIEVAL
+        // GENERAL QUERY — SEMANTIC CACHE + RAG
         // =========================
 
-        // CHECK CACHE FIRST for general queries
-        String cachedResponse = responseCacheService.getCachedResponse(userMessage);
+        // ── Compute embedding ONCE for this question ──────────────────────
+        // KEY CHANGE: embed the question here, pass to both cache and retriever
+        // This means embedding is computed only ONCE per question (not twice)
+        List<Double> queryEmbedding = computeEmbeddingSafely(userMessage);
+
+        // ── Check semantic cache first ─────────────────────────────────────
+        String cachedResponse = responseCacheService.getCachedResponse(userMessage, queryEmbedding);
         if (cachedResponse != null) {
             chatRepository.save(new ChatMessage(user, "USER", userMessage));
             chatRepository.save(new ChatMessage(user, "BOT", cachedResponse));
             return cachedResponse;
         }
 
+        // ── RAG Retrieval ──────────────────────────────────────────────────
         String context = "";
-
         try {
-
             context = retrieverService.retrieve(userMessage, 3);
-
         } catch (Exception e) {
-
             System.out.println("RAG retrieval failed: " + e.getMessage());
         }
 
@@ -370,37 +359,12 @@ Is there anything specific you'd like me to help document before you contact the
         // =========================
 
         if (context == null || context.trim().isEmpty()) {
-
             System.out.println("No RAG context found → providing helpful fallback.");
-
             answer = """
 **I'm having trouble finding documentation for your question.**
 
-**Here's what you can do:**
-
-1. **Try rephrasing your question** - Sometimes specific keywords help better
-2. **Ask about known topics**:
-   - GitHub access and setup
-   - Docker installation
-   - WSL configuration
-   - MFA setup
-   - Project environment setup
-   - PORTAL, SAFAM, ECU Manager, Release42, or TEO applications
-
-3. **Contact the Admin Team** - They can provide immediate assistance with:
-   - Technical setup issues
-   - Application access requests
-   - Configuration help
-   - Urgent onboarding questions
-
-4. **Reply with a number**:
-   - "2" to contact the admin team
-   - "3" to get setup assistance options
-
 Would you like to contact the admin team for immediate help, or would you like to rephrase your question?""";
-
         } else {
-
             answer = geminiService.askQuestion(
                     userMessage,
                     context.trim(),
@@ -408,8 +372,8 @@ Would you like to contact the admin team for immediate help, or would you like t
             );
         }
 
-        // CACHE THE RESPONSE
-        responseCacheService.cacheResponse(userMessage, answer, context);
+        // ── Cache the response with embedding ─────────────────────────────
+        responseCacheService.cacheResponse(userMessage, answer, queryEmbedding);
 
         // =========================
         // SAVE CHAT
@@ -421,24 +385,32 @@ Would you like to contact the admin team for immediate help, or would you like t
         return answer;
     }
 
-    private boolean isGreeting(String message) {
+    /**
+     * Safely compute embedding for a query.
+     * Returns null if embedding fails — cache will skip semantic matching
+     * and fall back to exact match only.
+     */
+    private List<Double> computeEmbeddingSafely(String text) {
+        try {
+            return embeddingService.embed(text);
+        } catch (Exception e) {
+            System.out.println("⚠️  Could not compute embedding for cache: " + e.getMessage());
+            return null;
+        }
+    }
 
+    private boolean isGreeting(String message) {
         String msg = message.toLowerCase()
                 .trim()
-                .replaceAll("\\s+", " ")  // Replace multiple spaces/newlines with single space
-                .replaceAll("[^a-z\\s]", "");  // Remove special characters
+                .replaceAll("\\s+", " ")
+                .replaceAll("[^a-z\\s]", "");
 
-        // Check multi-word greetings first
-        if (msg.equals("hi")
-                || msg.equals("hello")
-                || msg.equals("hey")
-                || msg.equals("good morning")
-                || msg.equals("good afternoon")
+        if (msg.equals("hi") || msg.equals("hello") || msg.equals("hey")
+                || msg.equals("good morning") || msg.equals("good afternoon")
                 || msg.equals("good evening")) {
             return true;
         }
 
-        // Check single-word greetings without spaces (for "h i" → "hi", "h e l l o" → "hello")
         String msgNoSpaces = msg.replaceAll("\\s+", "");
         return msgNoSpaces.equals("hi")
                 || msgNoSpaces.equals("hello")
@@ -453,4 +425,3 @@ Would you like to contact the admin team for immediate help, or would you like t
         };
     }
 }
-

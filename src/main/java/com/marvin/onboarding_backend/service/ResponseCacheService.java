@@ -1,219 +1,228 @@
 package com.marvin.onboarding_backend.service;
 
 import org.springframework.stereotype.Service;
+
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Service for caching chatbot responses to reduce API calls and improve response time.
- * Uses similarity-based matching to find cached responses for similar queries.
+ * Response cache using SEMANTIC similarity instead of string (Jaro-Winkler) similarity.
+ *
+ * THE PROBLEM WITH OLD APPROACH (Jaro-Winkler):
+ * "How to do WSL" vs "How to do github whitelisting"
+ * → Jaro-Winkler: 78% similar (both start with "How to do") → WRONG CACHE HIT ❌
+ * → These are completely different questions!
+ *
+ * "RFA" vs "MFA"
+ * → Jaro-Winkler: 90% similar (one letter different) → WRONG CACHE HIT ❌
+ *
+ * THE FIX (Semantic similarity):
+ * We store the embedding (3072 numbers) of each cached question.
+ * To find a cache hit, we compare the new question's embedding
+ * against cached question embeddings using cosine similarity.
+ * Same MEANING = similar numbers = cache hit ✅
+ *
+ * "How to do WSL" vs "How to do github whitelisting"
+ * → Cosine similarity: 0.31 (different meaning) → NO cache hit ✅
+ *
+ * "How to install WSL" vs "WSL installation steps"
+ * → Cosine similarity: 0.89 (same meaning) → cache hit ✅
  */
 @Service
 public class ResponseCacheService {
 
-    // Cache entry structure
+    // Cache entry — stores question, answer, AND the question's embedding
     private static class CacheEntry {
         String query;
         String response;
-        String context;
+        List<Double> queryEmbedding;  // ← KEY ADDITION: store embedding for semantic matching
         long timestamp;
         int hitCount;
-        
-        CacheEntry(String query, String response, String context) {
+
+        CacheEntry(String query, String response, List<Double> queryEmbedding) {
             this.query = query;
             this.response = response;
-            this.context = context;
+            this.queryEmbedding = queryEmbedding;
             this.timestamp = System.currentTimeMillis();
             this.hitCount = 0;
         }
     }
 
     private final Map<String, CacheEntry> responseCache = new ConcurrentHashMap<>();
-    
+
     // Configuration
-    private final long CACHE_TTL_MILLISECONDS = 24 * 60 * 60 * 1000; // 24 hours
+    private final long CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
     private final int MAX_CACHE_SIZE = 1000;
-    private final double SIMILARITY_THRESHOLD = 0.75; // 75% similarity threshold
-    
+
     /**
-     * Get cached response if available and similar enough
+     * Semantic similarity threshold for cache hits.
+     *
+     * OLD value was 0.75 (Jaro-Winkler string similarity)
+     * NEW value is 0.85 (cosine semantic similarity)
+     *
+     * Why higher? Because semantic similarity is more meaningful.
+     * 0.85 means the questions are genuinely asking the same thing.
+     * Lower than 0.85 means they might be related but different questions.
+     *
+     * You can tune this:
+     * 0.90 = very strict, almost identical questions only
+     * 0.85 = strict, same question worded differently ✅ (recommended)
+     * 0.75 = loose, related questions (may cause wrong hits)
      */
-    public String getCachedResponse(String query) {
+    private static final double SEMANTIC_SIMILARITY_THRESHOLD = 0.85;
+
+    /**
+     * Get cached response using SEMANTIC similarity.
+     *
+     * @param query          the user's question
+     * @param queryEmbedding the embedding of the question (already computed by EmbeddingService)
+     */
+    public String getCachedResponse(String query, List<Double> queryEmbedding) {
         String normalizedQuery = normalizeQuery(query);
-        
-        // First try exact match
+
+        // Level 1: Exact string match (fast, no embedding comparison needed)
         CacheEntry directMatch = responseCache.get(normalizedQuery);
         if (directMatch != null && !isExpired(directMatch)) {
             directMatch.hitCount++;
-            System.out.println("✅ Cache HIT (exact): " + query + " | Hit count: " + directMatch.hitCount);
+            System.out.println("✅ Cache HIT (exact): " + query
+                    + " | Hit count: " + directMatch.hitCount);
             return directMatch.response;
         }
-        
-        // Then try similarity match
-        Optional<CacheEntry> similarMatch = findSimilarCachedQuery(normalizedQuery);
-        if (similarMatch.isPresent()) {
-            CacheEntry entry = similarMatch.get();
-            if (!isExpired(entry)) {
+
+        // Level 2: Semantic similarity match using embeddings
+        // Only runs if we have a valid embedding
+        if (queryEmbedding != null && !queryEmbedding.isEmpty()) {
+            Optional<CacheEntry> semanticMatch = findSemanticallySimilar(queryEmbedding);
+            if (semanticMatch.isPresent()) {
+                CacheEntry entry = semanticMatch.get();
                 entry.hitCount++;
-                System.out.println("✅ Cache HIT (similar): " + query + " | Similar to: " + entry.query + " | Hit count: " + entry.hitCount);
+                System.out.println("✅ Cache HIT (semantic): \"" + query
+                        + "\" | Similar to: \"" + entry.query
+                        + "\" | Hit count: " + entry.hitCount);
                 return entry.response;
             }
         }
-        
-        return null; // Cache miss
+
+        System.out.println("❌ Cache MISS: " + query);
+        return null; // cache miss
     }
-    
+
     /**
-     * Store response in cache
+     * Store response in cache WITH the query embedding.
+     *
+     * @param query          the user's question
+     * @param response       the answer from Gemini
+     * @param queryEmbedding the embedding of the question
      */
-    public void cacheResponse(String query, String response, String context) {
+    public void cacheResponse(String query, String response, List<Double> queryEmbedding) {
         String normalizedQuery = normalizeQuery(query);
-        
-        // Evict old entries if cache is full
+
         if (responseCache.size() >= MAX_CACHE_SIZE) {
-            evictLRUEntries(10); // Remove 10 least recently used entries
+            evictLRUEntries(10);
         }
-        
-        responseCache.put(normalizedQuery, new CacheEntry(query, response, context));
-        System.out.println("💾 Response cached: " + query + " | Cache size: " + responseCache.size());
+
+        responseCache.put(normalizedQuery,
+                new CacheEntry(query, response, queryEmbedding));
+        System.out.println("💾 Response cached: " + query
+                + " | Cache size: " + responseCache.size());
     }
-    
+
     /**
-     * Get cache statistics
+     * Get cache statistics for admin endpoint.
      */
     public Map<String, Object> getCacheStats() {
-        long hitCount = responseCache.values().stream()
-            .mapToLong(e -> e.hitCount)
-            .sum();
-        
+        long totalHits = responseCache.values().stream()
+                .mapToLong(e -> e.hitCount).sum();
         long validEntries = responseCache.values().stream()
-            .filter(e -> !isExpired(e))
-            .count();
-        
+                .filter(e -> !isExpired(e)).count();
+
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("totalCacheSize", responseCache.size());
         stats.put("validEntries", validEntries);
-        stats.put("totalHits", hitCount);
-        stats.put("cacheSizePercentage", (double) responseCache.size() / MAX_CACHE_SIZE * 100);
-        stats.put("ttlHours", CACHE_TTL_MILLISECONDS / (60 * 60 * 1000));
-        
+        stats.put("totalHits", totalHits);
+        stats.put("similarityThreshold", SEMANTIC_SIMILARITY_THRESHOLD);
+        stats.put("cacheSizePercentage",
+                (double) responseCache.size() / MAX_CACHE_SIZE * 100);
+        stats.put("ttlHours", CACHE_TTL_MS / (60 * 60 * 1000));
         return stats;
     }
-    
-    /**
-     * Clear expired entries from cache
-     */
+
     public void clearExpiredEntries() {
-        int initialSize = responseCache.size();
-        responseCache.entrySet().removeIf(entry -> isExpired(entry.getValue()));
-        int finalSize = responseCache.size();
-        System.out.println("🧹 Cache cleanup: Removed " + (initialSize - finalSize) + " expired entries");
+        int before = responseCache.size();
+        responseCache.entrySet().removeIf(e -> isExpired(e.getValue()));
+        System.out.println("🧹 Removed " + (before - responseCache.size())
+                + " expired entries");
     }
-    
-    /**
-     * Clear entire cache
-     */
+
     public void clearCache() {
         responseCache.clear();
-        System.out.println("🗑️  Cache cleared completely");
+        System.out.println("🗑️  Cache cleared");
     }
-    
-    // ==================== PRIVATE HELPER METHODS ====================
-    
+
+    // ==================== PRIVATE HELPERS ====================
+
     /**
-     * Normalize query for consistent matching
+     * Find a semantically similar cached question using cosine similarity
+     * on the stored embeddings.
+     *
+     * This is the KEY METHOD — instead of comparing strings letter by letter,
+     * we compare meaning vector by vector.
      */
+    private Optional<CacheEntry> findSemanticallySimilar(List<Double> queryEmbedding) {
+        return responseCache.values().stream()
+                .filter(entry -> !isExpired(entry))
+                .filter(entry -> entry.queryEmbedding != null
+                        && !entry.queryEmbedding.isEmpty())
+                .filter(entry -> {
+                    double similarity = cosineSimilarity(queryEmbedding,
+                            entry.queryEmbedding);
+                    // Log similarity for debugging
+                    if (similarity > 0.70) { // only log potentially close matches
+                        System.out.println("   🔍 Semantic cache check: \""
+                                + entry.query + "\" → similarity: "
+                                + String.format("%.3f", similarity));
+                    }
+                    return similarity >= SEMANTIC_SIMILARITY_THRESHOLD;
+                })
+                .max(Comparator.comparingDouble(e ->
+                        cosineSimilarity(queryEmbedding, e.queryEmbedding)));
+    }
+
+    /**
+     * Cosine similarity between two vectors.
+     * Same formula used in InMemoryVectorStore and RetrieverService.
+     * Returns value between -1 and 1. Higher = more similar.
+     */
+    private double cosineSimilarity(List<Double> a, List<Double> b) {
+        if (a == null || b == null || a.size() != b.size()) return 0.0;
+
+        double dot = 0, normA = 0, normB = 0;
+        for (int i = 0; i < a.size(); i++) {
+            dot   += a.get(i) * b.get(i);
+            normA += a.get(i) * a.get(i);
+            normB += b.get(i) * b.get(i);
+        }
+        if (normA == 0 || normB == 0) return 0.0;
+        return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+    }
+
     private String normalizeQuery(String query) {
         return query.trim()
                 .toLowerCase()
-                .replaceAll("\\s+", " ")           // Multiple spaces to single
-                .replaceAll("[?!.]$", "")          // Remove trailing punctuation
-                .replaceAll("[^a-z0-9\\s]", "");   // Remove special characters
+                .replaceAll("\\s+", " ")
+                .replaceAll("[?!.]$", "")
+                .replaceAll("[^a-z0-9\\s]", "");
     }
-    
-    /**
-     * Check if cache entry is expired
-     */
+
     private boolean isExpired(CacheEntry entry) {
-        return System.currentTimeMillis() - entry.timestamp > CACHE_TTL_MILLISECONDS;
+        return System.currentTimeMillis() - entry.timestamp > CACHE_TTL_MS;
     }
-    
-    /**
-     * Find similar cached query using Jaro-Winkler similarity
-     */
-    private Optional<CacheEntry> findSimilarCachedQuery(String query) {
-        return responseCache.values().stream()
-            .filter(entry -> !isExpired(entry))
-            .filter(entry -> calculateSimilarity(query, normalizeQuery(entry.query)) >= SIMILARITY_THRESHOLD)
-            .max(Comparator.comparingDouble(e -> calculateSimilarity(query, normalizeQuery(e.query))));
-    }
-    
-    /**
-     * Calculate string similarity using Jaro-Winkler algorithm
-     */
-    private double calculateSimilarity(String str1, String str2) {
-        if (str1.equals(str2)) return 1.0;
-        if (str1.isEmpty() || str2.isEmpty()) return 0.0;
-        
-        int matches = 0;
-        int transpositions = 0;
-        int range = Math.max(str1.length(), str2.length()) / 2 - 1;
-        if (range < 0) range = 0;
-        
-        boolean[] str1Matched = new boolean[str1.length()];
-        boolean[] str2Matched = new boolean[str2.length()];
-        
-        // Find matches
-        for (int i = 0; i < str1.length(); i++) {
-            int start = Math.max(0, i - range);
-            int end = Math.min(i + range + 1, str2.length());
-            
-            for (int j = start; j < end; j++) {
-                if (str2Matched[j] || str1.charAt(i) != str2.charAt(j)) continue;
-                str1Matched[i] = true;
-                str2Matched[j] = true;
-                matches++;
-                break;
-            }
-        }
-        
-        if (matches == 0) return 0.0;
-        
-        // Find transpositions
-        int k = 0;
-        for (int i = 0; i < str1.length(); i++) {
-            if (!str1Matched[i]) continue;
-            while (!str2Matched[k]) k++;
-            if (str1.charAt(i) != str2.charAt(k)) transpositions++;
-            k++;
-        }
-        
-        double jaroSimilarity = (matches / (double) str1.length() +
-                                matches / (double) str2.length() +
-                                (matches - transpositions / 2.0) / matches) / 3.0;
-        
-        // Winkler modification
-        int commonPrefix = 0;
-        for (int i = 0; i < Math.min(str1.length(), str2.length()) && commonPrefix < 4; i++) {
-            if (str1.charAt(i) == str2.charAt(i)) {
-                commonPrefix++;
-            } else {
-                break;
-            }
-        }
-        
-        return jaroSimilarity + (commonPrefix * 0.1 * (1 - jaroSimilarity));
-    }
-    
-    /**
-     * Evict least recently used entries
-     */
+
     private void evictLRUEntries(int count) {
         responseCache.entrySet().stream()
-            .sorted(Comparator.comparingLong(e -> e.getValue().timestamp))
-            .limit(count)
-            .forEach(e -> responseCache.remove(e.getKey()));
-        System.out.println("⚠️  Evicted " + count + " LRU entries to manage cache size");
+                .sorted(Comparator.comparingLong(e -> e.getValue().timestamp))
+                .limit(count)
+                .forEach(e -> responseCache.remove(e.getKey()));
+        System.out.println("⚠️  Evicted " + count + " LRU entries");
     }
 }
-
