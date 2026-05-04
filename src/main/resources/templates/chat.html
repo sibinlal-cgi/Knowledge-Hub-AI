@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Onboarding Chatbot</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            display: flex;
+            height: 100vh;
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            width: 100%;
+        }
+
+        /* Left panel */
+        .left {
+            width: 35%;
+            background-color: #f4f4f4;
+            padding: 20px;
+        }
+        .left h1 { margin-top: 0; }
+        .left p { line-height: 1.5; }
+
+        /* Right panel */
+        .right {
+            width: 65%;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            background-color: #fff;
+        }
+
+        #chatbox {
+            flex: 1;
+            border: 1px solid #ccc;
+            padding: 10px;
+            overflow-y: auto;
+            border-radius: 5px;
+            background-color: #fafafa;
+            margin-bottom: 10px;
+        }
+
+        #chatbox .message {
+            margin-bottom: 10px;
+        }
+
+        #chatbox .bot { color: #1e90ff; }
+        #chatbox .user { color: #ff6348; text-align: right; }
+
+        /* Input container */
+        .chat-input {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .chat-input input {
+            flex: 1;
+            padding: 10px 40px 10px 10px; /* space for mic */
+            font-size: 16px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        .chat-input button.send {
+            margin-left: 8px;
+            padding: 10px 15px;
+            font-size: 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            background-color: #1e90ff;
+            color: white;
+        }
+
+        /* Mic icon inside container */
+        .chat-input .mic-icon {
+            position: absolute;
+            right: 10px;
+            font-size: 22px;
+            cursor: pointer;
+            color: #ff4757;
+            user-select: none;
+        }
+
+        .chat-input .mic-icon.listening {
+            color: #2ed573;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="left">
+        <h1>Welcome to Your Onboarding Assistant</h1>
+        <p>
+            We're thrilled to have you join the team! This chatbot is here to guide you through your onboarding journey.
+            Ask anything about company policies, your first week, or where to find resources. Type or speak your question and get instant help.
+        </p>
+    </div>
+
+    <div class="right">
+        <div id="chatbox"></div>
+        <div class="chat-input">
+            <input type="text" id="userInput" placeholder="Type your question..." />
+            <span class="mic-icon" id="micIcon">🎤</span>
+            <button class="send" id="sendBtn">Send</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const chatbox = document.getElementById('chatbox');
+    const input = document.getElementById('userInput');
+    const micIcon = document.getElementById('micIcon');
+    const sendBtn = document.getElementById('sendBtn');
+
+    function appendMessage(sender, message) {
+        const div = document.createElement('div');
+        div.classList.add('message');
+        div.classList.add(sender === 'Bot' ? 'bot' : 'user');
+        div.innerHTML = `<strong>${sender}:</strong> ${message}`;
+        chatbox.appendChild(div);
+        chatbox.scrollTop = chatbox.scrollHeight;
+    }
+
+    function sendMessage() {
+        const msg = input.value.trim();
+        if (!msg) return;
+        appendMessage('You', msg);
+        input.value = '';
+
+        setTimeout(() => {
+            appendMessage('Bot', `This is a sample response for: "${msg}"`);
+        }, 500);
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    input.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendMessage();
+    });
+
+    // Speech recognition
+    function startListening() {
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            alert("Your browser does not support speech recognition.");
+            return;
+        }
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'en-US';
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        micIcon.classList.add('listening');
+        recognition.start();
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            input.value = transcript;
+            sendMessage();
+        };
+
+        recognition.onerror = (event) => {
+            console.error("Speech recognition error:", event.error);
+            micIcon.classList.remove('listening');
+        };
+
+        recognition.onend = () => {
+            micIcon.classList.remove('listening');
+        };
+    }
+
+    micIcon.addEventListener('click', startListening);
+</script>
+
+</body>
+</html>

@@ -22,10 +22,10 @@ out/
 resolvedMainClassName
 
 # Spring Boot / Gradle wrapper exceptions (keep the wrapper)
-!onboarding-backend/gradle/wrapper/gradle-wrapper.jar
-!onboarding-backend/gradlew
-!onboarding-backend/gradlew.bat
-!onboarding-backend/gradle/wrapper/gradle-wrapper.properties
+!gradle/wrapper/gradle-wrapper.jar
+!gradlew
+!gradlew.bat
+!gradle/wrapper/gradle-wrapper.properties
 
 # -----------------------
 # IDEs
@@ -65,7 +65,7 @@ Thumbs.db
 .env.*    # other env variants
 
 # If you created a local truststore for dev, ensure it is ignored
-onboarding-backend/mytruststore.jks
+mytruststore.jks
 
 # -----------------------
 # Node / frontend

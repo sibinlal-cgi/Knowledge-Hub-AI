@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Dashboard</title>
+
+    <style>
+
+        body{
+        font-family:Arial;
+        background:#0f172a;
+        color:white;
+        padding:40px;
+        }
+
+        h1{
+        margin-bottom:30px;
+        }
+
+        table{
+        width:100%;
+        border-collapse:collapse;
+        margin-bottom:40px;
+        }
+
+        th,td{
+        border:1px solid #334155;
+        padding:10px;
+        text-align:left;
+        }
+
+        th{
+        background:#1e293b;
+        }
+
+        tr:nth-child(even){
+        background:#1e293b;
+        }
+
+        button{
+        padding:8px 14px;
+        background:#3b82f6;
+        border:none;
+        color:white;
+        cursor:pointer;
+        margin-bottom:20px;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<h1>Admin Dashboard</h1>
+
+<button onclick="loadUsers()">Load Users</button>
+<button onclick="loadChats()">Load Chats</button>
+
+<h2>Users</h2>
+<table id="usersTable">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Username</th>
+        <th>Role</th>
+    </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<h2>Chats</h2>
+<table id="chatsTable">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>User</th>
+        <th>Role</th>
+        <th>Message</th>
+    </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<script>
+
+    function loadUsers(){
+
+    fetch("/admin/users")
+    .then(res=>res.json())
+    .then(data=>{
+
+    let table=document.querySelector("#usersTable tbody");
+    table.innerHTML="";
+
+    data.forEach(user=>{
+
+    let row=`
+    <tr>
+    <td>${user.id}</td>
+    <td>${user.username}</td>
+    <td>${user.role}</td>
+    </tr>
+    `;
+
+    table.innerHTML+=row;
+
+    });
+
+    });
+
+    }
+
+    function loadChats(){
+
+    fetch("/admin/chats")
+    .then(res=>res.json())
+    .then(data=>{
+
+    let table=document.querySelector("#chatsTable tbody");
+    table.innerHTML="";
+
+    data.forEach(chat=>{
+
+    let row=`
+    <tr>
+    <td>${chat.id}</td>
+    <td>${chat.user.username}</td>
+    <td>${chat.role}</td>
+    <td>${chat.message}</td>
+    </tr>
+    `;
+
+    table.innerHTML+=row;
+
+    });
+
+    });
+
+    }
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - MARV1N Onboarding Assistant</title>
+
+    <style>
+
+        :root {
+          --bg: #0f172a;
+          --panel: #0f172a;
+          --border: #1e293b;
+          --accent: #3b82f6;
+          --text: #e2e8f0;
+        }
+
+        body{
+          margin:0;
+          font-family:'Segoe UI',sans-serif;
+          background:var(--bg);
+          color:var(--text);
+        }
+
+        .container{
+          display:flex;
+          height:100vh;
+        }
+
+        .left{
+          flex:1;
+          padding:60px;
+          display:flex;
+          flex-direction:column;
+          justify-content:center;
+        }
+
+        .left h1{
+          font-size:2.4rem;
+        }
+
+        .left p{
+          color:#cbd5e1;
+        }
+
+        .right{
+          flex:1;
+          display:flex;
+          justify-content:center;
+          align-items:center;
+          border-left:1px solid var(--border);
+        }
+
+        .login-box{
+          width:320px;
+          display:flex;
+          flex-direction:column;
+          gap:14px;
+        }
+
+        .login-box input{
+          padding:12px;
+          border-radius:8px;
+          border:1px solid var(--border);
+          background:#061226;
+          color:white;
+        }
+
+        .login-box button{
+          padding:12px;
+          border:none;
+          border-radius:8px;
+          background:var(--accent);
+          color:white;
+          cursor:pointer;
+        }
+
+        .login-box button:hover{
+          opacity:0.9;
+        }
+
+        #status{
+          margin-top:10px;
+        }
+
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="left">
+        <h1>Welcome to MARV1N's Onboarding Assistant</h1>
+        <p>
+            Login or create an account to start chatting with the MARV1N onboarding chatbot.
+            Your chat history will be saved for future sessions.
+        </p>
+    </div>
+
+    <div class="right">
+
+        <div class="login-box">
+
+            <h2>Login / Sign Up</h2>
+
+            <input type="text" id="username" placeholder="Username">
+
+            <input type="password" id="password" placeholder="Password">
+
+            <button onclick="signup()">Sign Up</button>
+
+            <button onclick="login()">Login</button>
+
+            <div id="status"></div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+    function signup(){
+
+    const username = document.getElementById("username").value;
+    const password = document.getElementById("password").value;
+
+    fetch("/auth/signup",{
+    method:"POST",
+    headers:{
+    "Content-Type":"application/json"
+    },
+    body:JSON.stringify({
+    username:username,
+    password:password
+    })
+    })
+    .then(res=>res.text())
+    .then(data=>{
+    document.getElementById("status").innerText=data;
+    });
+
+    }
+
+    function login(){
+
+    const username = document.getElementById("username").value;
+
+    if(!username){
+    alert("Enter username");
+    return;
+    }
+
+    localStorage.setItem("chatUser",username);
+
+    window.location.href="/index.html";
+
+    }
+
+</script>
+
+</body>
+</html>
