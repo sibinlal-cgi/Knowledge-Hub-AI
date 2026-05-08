@@ -30,11 +30,19 @@ public class SecurityConfig {
     @Bean
     public UserDetailsService userDetailsService() {
         return username -> userRepository.findByUsername(username)
-                .map(user -> org.springframework.security.core.userdetails.User
-                        .withUsername(user.getUsername())
-                        .password(user.getPassword())  // already BCrypt hashed
-                        .roles(user.getRole())         // e.g. "USER", "ADMIN"
-                        .build())
+                .map(user -> {
+                    System.out.println("🔐 Loading user: " + user.getUsername()
+                            + " | role in DB: " + user.getRole());
+
+                    var springUser = org.springframework.security.core.userdetails.User
+                            .withUsername(user.getUsername())
+                            .password(user.getPassword())
+                            .authorities(user.getRole())
+                            .build();
+
+                    System.out.println("🔐 Authorities assigned: " + springUser.getAuthorities());
+                    return springUser;
+                })
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
     }
 
@@ -60,7 +68,7 @@ public class SecurityConfig {
                         .requestMatchers("/chat/**").permitAll()
 
                         // 🔒 Admin only
-                        .requestMatchers("/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/admin/**").hasAuthority("ADMIN")
 
                         // 🔒 Everything else
                         .anyRequest().authenticated()
