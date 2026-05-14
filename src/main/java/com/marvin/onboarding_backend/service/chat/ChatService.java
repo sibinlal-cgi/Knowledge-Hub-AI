@@ -1,5 +1,6 @@
-package com.marvin.onboarding_backend.service;
+package com.marvin.onboarding_backend.service.chat;
 
+import com.marvin.onboarding_backend.service.gemini.GeminiService;
 import com.marvin.onboarding_backend.model.ChatMessage;
 import com.marvin.onboarding_backend.model.User;
 import com.marvin.onboarding_backend.repository.ChatMessageRepository;
@@ -70,7 +71,7 @@ Reply with a number or just ask your question!""";
         if (userMsgLower.contains("portal") || userMsgLower.contains("safam") ||
                 userMsgLower.contains("ecu") || userMsgLower.contains("release42") || userMsgLower.contains("teo")) {
 
-            System.out.println("\n🎯 APPLICATION QUERY DETECTED: " + userMessage);
+            System.out.println("\nAPPLICATION QUERY DETECTED: " + userMessage);
 
             // ── Compute embedding ONCE for this question ──────────────────
             List<Double> queryEmbedding = computeEmbeddingSafely(userMessage);
@@ -86,17 +87,17 @@ Reply with a number or just ask your question!""";
             // ── RAG Retrieval ──────────────────────────────────────────────
             String context = "";
             try {
-                System.out.println("📚 Retrieving documents for: " + userMessage);
+                System.out.println("Retrieving documents for: " + userMessage);
                 context = retrieverService.retrieve(userMessage, 3);
-                System.out.println("📖 Retrieved context length: " + context.length());
+                System.out.println("Retrieved context length: " + context.length());
             } catch (Exception e) {
-                System.out.println("❌ RAG retrieval failed: " + e.getMessage());
+                System.out.println("RAG retrieval failed: " + e.getMessage());
             }
 
             String answer;
 
             if (context == null || context.trim().isEmpty()) {
-                System.out.println("⚠️  No context found - using hardcoded application info");
+                System.out.println("No context found - using hardcoded application info");
 
                 // Keep your existing hardcoded fallbacks here
                 // (removed for privacy — add them back as they were)
@@ -209,7 +210,7 @@ I don't have detailed documentation for this application at the moment.
 Would you like to contact the admin team for immediate assistance?""";
                 }
             } else {
-                System.out.println("✅ Context found - using Gemini to answer");
+                System.out.println("Context found - using Gemini to answer");
                 answer = geminiService.askQuestion(
                         userMessage,
                         context.trim(),
@@ -394,7 +395,7 @@ Would you like to contact the admin team for immediate help, or would you like t
         try {
             return embeddingService.embed(text);
         } catch (Exception e) {
-            System.out.println("⚠️  Could not compute embedding for cache: " + e.getMessage());
+            System.out.println("Could not compute embedding for cache: " + e.getMessage());
             return null;
         }
     }

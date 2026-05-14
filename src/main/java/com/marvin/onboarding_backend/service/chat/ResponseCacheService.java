@@ -1,4 +1,4 @@
-package com.marvin.onboarding_backend.service;
+package com.marvin.onboarding_backend.service.chat;
 
 import org.springframework.stereotype.Service;
 
@@ -10,20 +10,20 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * THE PROBLEM WITH OLD APPROACH (Jaro-Winkler):
  * "How to do WSL" vs "How to do github whitelisting"
- * → Jaro-Winkler: 78% similar (both start with "How to do") → WRONG CACHE HIT ❌
+ * → Jaro-Winkler: 78% similar (both start with "How to do") → WRONG CACHE HIT
  * → These are completely different questions!
  *
  * "RFA" vs "MFA"
- * → Jaro-Winkler: 90% similar (one letter different) → WRONG CACHE HIT ❌
+ * → Jaro-Winkler: 90% similar (one letter different) → WRONG CACHE HIT
  *
  * THE FIX (Semantic similarity):
  * We store the embedding (3072 numbers) of each cached question.
  * To find a cache hit, we compare the new question's embedding
  * against cached question embeddings using cosine similarity.
- * Same MEANING = similar numbers = cache hit ✅
+ * Same MEANING = similar numbers = cache hit
  *
  * "How to do WSL" vs "How to do github whitelisting"
- * → Cosine similarity: 0.31 (different meaning) → NO cache hit ✅
+ * → Cosine similarity: 0.31 (different meaning) → NO cache hit
  *
  * "How to install WSL" vs "WSL installation steps"
  * → Cosine similarity: 0.89 (same meaning) → cache hit ✅
@@ -66,7 +66,7 @@ public class ResponseCacheService {
      *
      * You can tune this:
      * 0.90 = very strict, almost identical questions only
-     * 0.85 = strict, same question worded differently ✅ (recommended)
+     * 0.85 = strict, same question worded differently  (recommended)
      * 0.75 = loose, related questions (may cause wrong hits)
      */
     private static final double SEMANTIC_SIMILARITY_THRESHOLD = 0.85;
@@ -84,7 +84,7 @@ public class ResponseCacheService {
         CacheEntry directMatch = responseCache.get(normalizedQuery);
         if (directMatch != null && !isExpired(directMatch)) {
             directMatch.hitCount++;
-            System.out.println("✅ Cache HIT (exact): " + query
+            System.out.println("Cache HIT (exact): " + query
                     + " | Hit count: " + directMatch.hitCount);
             return directMatch.response;
         }
@@ -96,7 +96,7 @@ public class ResponseCacheService {
             if (semanticMatch.isPresent()) {
                 CacheEntry entry = semanticMatch.get();
                 entry.hitCount++;
-                System.out.println("✅ Cache HIT (semantic): \"" + query
+                System.out.println("Cache HIT (semantic): \"" + query
                         + "\" | Similar to: \"" + entry.query
                         + "\" | Hit count: " + entry.hitCount);
                 return entry.response;
@@ -123,7 +123,7 @@ public class ResponseCacheService {
 
         responseCache.put(normalizedQuery,
                 new CacheEntry(query, response, queryEmbedding));
-        System.out.println("💾 Response cached: " + query
+        System.out.println("Response cached: " + query
                 + " | Cache size: " + responseCache.size());
     }
 
@@ -150,13 +150,13 @@ public class ResponseCacheService {
     public void clearExpiredEntries() {
         int before = responseCache.size();
         responseCache.entrySet().removeIf(e -> isExpired(e.getValue()));
-        System.out.println("🧹 Removed " + (before - responseCache.size())
+        System.out.println("Removed " + (before - responseCache.size())
                 + " expired entries");
     }
 
     public void clearCache() {
         responseCache.clear();
-        System.out.println("🗑️  Cache cleared");
+        System.out.println("Cache cleared");
     }
 
     // ==================== PRIVATE HELPERS ====================
@@ -178,7 +178,7 @@ public class ResponseCacheService {
                             entry.queryEmbedding);
                     // Log similarity for debugging
                     if (similarity > 0.70) { // only log potentially close matches
-                        System.out.println("   🔍 Semantic cache check: \""
+                        System.out.println("Semantic cache check: \""
                                 + entry.query + "\" → similarity: "
                                 + String.format("%.3f", similarity));
                     }
@@ -223,6 +223,6 @@ public class ResponseCacheService {
                 .sorted(Comparator.comparingLong(e -> e.getValue().timestamp))
                 .limit(count)
                 .forEach(e -> responseCache.remove(e.getKey()));
-        System.out.println("⚠️  Evicted " + count + " LRU entries");
+        System.out.println("Evicted " + count + " LRU entries");
     }
 }

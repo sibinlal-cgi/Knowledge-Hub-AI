@@ -41,7 +41,7 @@ public class AuthController {
                     .body(Map.of("error", "Username already exists"));
         }
 
-        // ✅ Hash password before saving
+        // Hash password before saving
         String hashedPassword = passwordEncoder.encode(password);
         User user = new User(username, hashedPassword, "USER");
         userRepository.save(user);

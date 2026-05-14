@@ -1,6 +1,6 @@
 package com.marvin.onboarding_backend.controller;
 
-import com.marvin.onboarding_backend.service.ChatService;
+import com.marvin.onboarding_backend.service.chat.ChatService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

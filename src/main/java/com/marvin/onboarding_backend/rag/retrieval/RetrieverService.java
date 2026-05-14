@@ -29,13 +29,13 @@ public class RetrieverService {
 
     public String retrieve(String query, int k) throws Exception {
 
-        System.out.println("\n🔍 RETRIEVAL: \"" + query + "\"");
+        System.out.println("\nRETRIEVAL: \"" + query + "\"");
 
         int docCount = vectorStore.getDocumentCount();
-        System.out.println("📊 Vector store: " + docCount + " documents");
+        System.out.println("Vector store: " + docCount + " documents");
 
         if (docCount == 0) {
-            System.out.println("❌ Vector store is empty!");
+            System.out.println("Vector store is empty!");
             return "";
         }
 
@@ -67,7 +67,7 @@ public class RetrieverService {
 
         // Fallback: if nothing passes the threshold, take top-k anyway
         if (filtered.isEmpty()) {
-            System.out.println("⚠️  No docs met threshold " + SIMILARITY_THRESHOLD
+            System.out.println("No docs met threshold " + SIMILARITY_THRESHOLD
                     + ", using top " + k + " results as fallback");
             filtered = ranked.stream()
                     .limit(k)
@@ -75,7 +75,7 @@ public class RetrieverService {
                     .toList();
         }
 
-        System.out.println("✅ Returning " + filtered.size() + " relevant docs");
+        System.out.println("Returning " + filtered.size() + " relevant docs");
 
         // Build context string
         StringBuilder context = new StringBuilder();

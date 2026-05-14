@@ -61,6 +61,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security'
     runtimeOnly 'org.postgresql:postgresql'
 
+    implementation 'org.apache.pdfbox:pdfbox:3.0.2'
+
 }
 
 tasks.named('bootRun') {

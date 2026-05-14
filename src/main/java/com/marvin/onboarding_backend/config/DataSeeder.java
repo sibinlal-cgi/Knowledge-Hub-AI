@@ -34,9 +34,9 @@ public class DataSeeder {
             String hashedPassword = passwordEncoder.encode("admin123");
             User admin = new User("admin", hashedPassword, "ADMIN");
             userRepository.save(admin);
-            System.out.println("✅ Admin user created — username: admin | password: admin123");
+            System.out.println("Admin user created — username: admin | password: admin123");
         } else {
-            System.out.println("✅ Admin user already exists — skipping creation");
+            System.out.println("Admin user already exists — skipping creation");
         }
     }
 }
