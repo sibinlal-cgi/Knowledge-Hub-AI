@@ -6,6 +6,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
 public interface DocumentChunkRepository
         extends JpaRepository<DocumentChunk, Long> {
 
@@ -19,7 +22,9 @@ public interface DocumentChunkRepository
 
     // Find existing chunk by checksum
     // Used to reuse embeddings for unchanged chunks
-    Optional<DocumentChunk> findByChunkChecksum(String chunkChecksum);
+    // Returns first match only — used for embedding reuse
+    @Query("SELECT c FROM DocumentChunk c WHERE c.chunkChecksum = :checksum ORDER BY c.id DESC LIMIT 1")
+    Optional<DocumentChunk> findFirstByChunkChecksum(@Param("checksum") String checksum);
 
     // Count chunks for a document version
     long countByDocumentIdAndVersion(String documentId, Integer version);

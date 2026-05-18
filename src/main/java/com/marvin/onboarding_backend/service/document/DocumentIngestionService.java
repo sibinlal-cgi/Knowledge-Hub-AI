@@ -201,8 +201,22 @@ public class DocumentIngestionService {
         }
 
         // ── Step 6: Save DocumentMetadata (PROCESSING) ───────────────────────
-        DocumentMetadata metadata = new DocumentMetadata(
-                documentId, documentName, fileChecksum, version, file.getSize());
+        // ── Step 6: Save DocumentMetadata ────────────────────
+        DocumentMetadata metadata;
+
+        if (existingDoc.isPresent()) {
+
+            metadata = existingDoc.get();
+            metadata.setVersion(version);
+            metadata.setChecksum(fileChecksum);
+            metadata.setFileSize(file.getSize());
+            metadata.setStatus(DocumentStatus.PROCESSING);
+            metadata.setUploadedAt(LocalDateTime.now());
+            metadata.setCompletedAt(null);
+        } else {
+            metadata = new DocumentMetadata(
+                    documentId, documentName, fileChecksum, version, file.getSize());
+        }
         metadataRepository.save(metadata);
 
         // ── Step 7: Chunk the document ───────────────────────────────────────
@@ -223,7 +237,7 @@ public class DocumentIngestionService {
             // 8b. Check for duplicate chunk → reuse embedding if exists
             List<Double> embedding;
             Optional<DocumentChunk> existingChunk =
-                    chunkRepository.findByChunkChecksum(chunkChecksum);
+                    chunkRepository.findFirstByChunkChecksum(chunkChecksum);
 
             if (existingChunk.isPresent()) {
                 // Chunk text is identical to a previously embedded chunk

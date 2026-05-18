@@ -78,6 +78,11 @@ public class DocumentMetadata {
 
     public DocumentMetadata() {}
 
+    public void setVersion(Integer version)         { this.version = version; }
+    public void setChecksum(String checksum)         { this.checksum = checksum; }
+    public void setFileSize(Long fileSize)           { this.fileSize = fileSize; }
+    public void setUploadedAt(LocalDateTime t)       { this.uploadedAt = t; }
+
     public DocumentMetadata(String documentId, String documentName,
                             String checksum, Integer version, Long fileSize) {
         this.documentId   = documentId;
