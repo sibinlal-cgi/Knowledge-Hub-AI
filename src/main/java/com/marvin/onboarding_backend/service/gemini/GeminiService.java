@@ -1,4 +1,4 @@
-package com.marvin.onboarding_backend.service;
+package com.marvin.onboarding_backend.service.gemini;
 
 import okhttp3.*;
 import org.json.JSONArray;
@@ -46,9 +46,9 @@ You are a developer onboarding assistant. Your ONLY job is to answer questions u
 - Keep responses clear and scannable
 
 **RESPONSE BEHAVIOR:**
-- ✅ When documentation answers the question → Answer using ONLY that documentation
-- ✅ When multiple documents match → Combine relevant information from all
-- ❌ When documentation doesn't answer → Tell user it's not in documentation, don't guess
+- When documentation answers the question → Answer using ONLY that documentation
+- When multiple documents match → Combine relevant information from all
+- When documentation doesn't answer → Tell user it's not in documentation, don't guess
 
 **IMPORTANT:** The user is being onboarded. They NEED accurate information from official documentation, not your guesses. Only use the context provided.
 """;
@@ -151,7 +151,7 @@ Answer now using ONLY the documentation provided:
         try (Response response = client.newCall(request).execute()) {
 
             if (response.body() == null) {
-                System.out.println("❌ Gemini API returned null response body");
+                System.out.println("Gemini API returned null response body");
                 return fallbackAnswer("Empty Gemini response");
             }
 
@@ -163,63 +163,63 @@ Answer now using ONLY the documentation provided:
             // Check for API errors first
             if (json.has("error")) {
                 String errorMsg = json.getJSONObject("error").optString("message", "Unknown error");
-                System.out.println("❌ Gemini API Error: " + errorMsg);
+                System.out.println("Gemini API Error: " + errorMsg);
                 return fallbackAnswer("Gemini API Error: " + errorMsg);
             }
 
             if (!json.has("candidates")) {
-                System.out.println("❌ Gemini response missing 'candidates' field. Available keys: " + json.keySet());
-                System.out.println("📄 Full response: " + body);
+                System.out.println("Gemini response missing 'candidates' field. Available keys: " + json.keySet());
+                System.out.println("Full response: " + body);
                 return fallbackAnswer("Invalid Gemini response - missing candidates");
             }
 
             JSONArray candidates = json.getJSONArray("candidates");
             
             if (candidates.isEmpty()) {
-                System.out.println("❌ Gemini candidates array is empty");
+                System.out.println("Gemini candidates array is empty");
                 return fallbackAnswer("Gemini returned empty candidates");
             }
 
             JSONObject candidate = candidates.getJSONObject(0);
             
             if (!candidate.has("content")) {
-                System.out.println("❌ Gemini candidate missing 'content' field");
-                System.out.println("📄 Candidate keys: " + candidate.keySet());
+                System.out.println("Gemini candidate missing 'content' field");
+                System.out.println("Candidate keys: " + candidate.keySet());
                 return fallbackAnswer("Invalid Gemini response - missing content");
             }
 
             JSONObject content = candidate.getJSONObject("content");
             
             if (!content.has("parts")) {
-                System.out.println("❌ Gemini content missing 'parts' field");
-                System.out.println("📄 Content keys: " + content.keySet());
+                System.out.println("Gemini content missing 'parts' field");
+                System.out.println("Content keys: " + content.keySet());
                 return fallbackAnswer("Invalid Gemini response - missing parts");
             }
 
             JSONArray parts = content.getJSONArray("parts");
             
             if (parts.isEmpty()) {
-                System.out.println("❌ Gemini parts array is empty");
+                System.out.println("Gemini parts array is empty");
                 return fallbackAnswer("Gemini returned empty parts");
             }
 
             String result = parts.getJSONObject(0).optString("text", "");
             
             if (result.isEmpty()) {
-                System.out.println("❌ Gemini part missing or empty 'text' field");
+                System.out.println("Gemini part missing or empty 'text' field");
                 return fallbackAnswer("Gemini returned empty text");
             }
 
-            System.out.println("✅ Gemini response parsed successfully. Length: " + result.length());
+            System.out.println("Gemini response parsed successfully. Length: " + result.length());
             return result.trim();
         } catch (Exception e) {
-            System.out.println("❌ Exception parsing Gemini response: " + e.getMessage());
+            System.out.println("Exception parsing Gemini response: " + e.getMessage());
             return fallbackAnswer("Exception: " + e.getMessage());
         }
     }
 
     private String fallbackAnswer(String reason) {
 
-        return "⚠️ AI service unavailable (" + reason + "). Please try again later.";
+        return "AI service unavailable (" + reason + "). Please try again later.";
     }
 }

@@ -31,7 +31,7 @@ public class EmbeddingService {
         // Check cache first
         String cacheKey = text.hashCode() + ":" + text.substring(0, Math.min(50, text.length()));
         if (embeddingCache.containsKey(cacheKey)) {
-            System.out.println("✅ Using cached embedding for text (hash: " + text.hashCode() + ")");
+            System.out.println("Using cached embedding for text (hash: " + text.hashCode() + ")");
             return embeddingCache.get(cacheKey);
         }
 
@@ -60,13 +60,13 @@ public class EmbeddingService {
         try (Response response = client.newCall(request).execute()) {
 
             if (response.body() == null) {
-                System.out.println("❌ Embedding API returned empty response");
-                System.out.println("💡 Using fallback local embedding instead...");
+                System.out.println("Embedding API returned empty response");
+                System.out.println("Using fallback local embedding instead...");
                 return generateLocalEmbedding(text);
             }
 
             String body = response.body().string();
-            System.out.println("📊 Embedding API Response: " + body.substring(0, Math.min(200, body.length())));
+            System.out.println("Embedding API Response: " + body.substring(0, Math.min(200, body.length())));
 
             JSONObject json = new JSONObject(body);
 
@@ -76,11 +76,11 @@ public class EmbeddingService {
                 String errorMsg = errorObj.optString("message", "Unknown error");
                 int errorCode = errorObj.optInt("code", 0);
                 
-                System.out.println("❌ Embedding API Error (Code: " + errorCode + "): " + errorMsg);
+                System.out.println("Embedding API Error (Code: " + errorCode + "): " + errorMsg);
                 
                 // If quota exceeded (code 429), use fallback
                 if (errorCode == 429 || errorMsg.toLowerCase().contains("quota") || errorMsg.toLowerCase().contains("exceeded")) {
-                    System.out.println("💡 Using fallback local embedding instead...");
+                    System.out.println("Using fallback local embedding instead...");
                     return generateLocalEmbedding(text);
                 }
                 throw new IOException("Embedding API Error: " + errorMsg);
@@ -103,9 +103,9 @@ public class EmbeddingService {
                     throw new IOException("No embeddings in response");
                 }
             } else {
-                System.out.println("❌ Unknown response format. Keys: " + json.keySet());
-                System.out.println("❌ Full response: " + body);
-                System.out.println("💡 Using fallback local embedding instead...");
+                System.out.println("Unknown response format. Keys: " + json.keySet());
+                System.out.println("Full response: " + body);
+                System.out.println("Using fallback local embedding instead...");
                 return generateLocalEmbedding(text);
             }
 
@@ -115,17 +115,17 @@ public class EmbeddingService {
                 vector.add(values.getDouble(i));
             }
 
-            System.out.println("✅ Generated embedding with " + vector.size() + " dimensions");
+            System.out.println("Generated embedding with " + vector.size() + " dimensions");
             
             // Cache the result
             embeddingCache.put(cacheKey, vector);
-            System.out.println("💾 Cached embedding. Total cache size: " + embeddingCache.size());
+            System.out.println("Cached embedding. Total cache size: " + embeddingCache.size());
             
             return vector;
         } catch (IOException e) {
             // Fallback to local embedding on any IO error
-            System.out.println("⚠️  Embedding API call failed: " + e.getMessage());
-            System.out.println("💡 Using fallback local embedding instead...");
+            System.out.println("Embedding API call failed: " + e.getMessage());
+            System.out.println("Using fallback local embedding instead...");
             return generateLocalEmbedding(text);
         }
     }
@@ -135,7 +135,7 @@ public class EmbeddingService {
      * Uses character frequency and word occurrence for semantic similarity
      */
     private List<Double> generateLocalEmbedding(String text) {
-        System.out.println("🔧 Generating local embedding (no API call)");
+        System.out.println("Generating local embedding (no API call)");
         
         // Create a 384-dimensional embedding vector (similar to common models)
         List<Double> embedding = new ArrayList<>();
@@ -176,7 +176,7 @@ public class EmbeddingService {
             }
         }
         
-        System.out.println("✅ Generated local embedding with " + embedding.size() + " dimensions");
+        System.out.println("Generated local embedding with " + embedding.size() + " dimensions");
         return embedding;
     }
     

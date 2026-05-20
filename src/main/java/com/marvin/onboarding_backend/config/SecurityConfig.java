@@ -20,52 +20,51 @@ public class SecurityConfig {
         this.userRepository = userRepository;
     }
 
-    // ✅ BCrypt encoder bean — used everywhere for hashing & verification
     @Bean
     public BCryptPasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    // ✅ Load user from DB for Spring Security authentication
     @Bean
     public UserDetailsService userDetailsService() {
         return username -> userRepository.findByUsername(username)
                 .map(user -> org.springframework.security.core.userdetails.User
                         .withUsername(user.getUsername())
-                        .password(user.getPassword())  // already BCrypt hashed
-                        .roles(user.getRole())         // e.g. "USER", "ADMIN"
+                        .password(user.getPassword())
+                        .authorities(user.getRole())
                         .build())
-                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
+                .orElseThrow(() -> new UsernameNotFoundException(
+                        "User not found: " + username));
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // Disable CSRF for REST APIs (stateless)
                 .csrf(csrf -> csrf.disable())
-
-                // Stateless session — no server-side session storage
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-
                 .authorizeHttpRequests(auth -> auth
-                        // ✅ Public — frontend static files
-                        .requestMatchers("/", "/index.html", "/login.html", "/static/**",
-                                "/*.js", "/*.css", "/*.ico").permitAll()
 
-                        // ✅ Public — auth endpoints
+                        // ── Public — frontend static files ─────────────────────────
+                        .requestMatchers("/", "/index.html", "/login.html",
+                                "/static/**", "/*.js", "/*.css", "/*.ico")
+                        .permitAll()
+
+                        // ── Public — signup ─────────────────────────────────────────
                         .requestMatchers("/auth/**").permitAll()
 
-                        // ✅ Public — chat endpoint (user identity handled inside ChatService)
+                        // ── Public — chat ───────────────────────────────────────────
                         .requestMatchers("/chat/**").permitAll()
 
-                        // 🔒 Admin only
-                        .requestMatchers("/admin/**").hasRole("ADMIN")
+                        // ── ADMIN only — admin panel ────────────────────────────────
+                        .requestMatchers("/admin/**").hasAuthority("ADMIN")
 
-                        // 🔒 Everything else
+                        // ── ADMIN only — document ingestion API ────────────────────
+                        .requestMatchers("/api/documents/**").hasAuthority("ADMIN")
+
+                        // ── Everything else — must be authenticated ─────────────────
                         .anyRequest().authenticated()
                 )
-
                 .httpBasic(basic -> {})
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, authException) -> {
