@@ -56,6 +56,14 @@ dependencies {
     // Gemini Java SDK
     implementation 'com.google.genai:google-genai:0.3.0'
 
+    //Langchain
+    implementation 'dev.langchain4j:langchain4j:0.35.0'
+    implementation 'dev.langchain4j:langchain4j-google-ai-gemini:0.35.0'
+
+    // postgres
+    implementation 'org.postgresql:postgresql:42.7.3'
+    implementation 'com.pgvector:pgvector:0.1.4'
+
     // Guava (required)
     implementation 'com.google.guava:guava:33.2.1-jre'
     implementation 'org.springframework.boot:spring-boot-starter-security'
