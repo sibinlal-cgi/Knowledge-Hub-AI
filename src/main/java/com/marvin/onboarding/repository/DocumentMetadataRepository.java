@@ -1,6 +1,7 @@
 package com.marvin.onboarding.repository;
 
 import com.marvin.onboarding.entity.DocumentMetadata;
+import com.marvin.onboarding.model.DocumentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -32,6 +33,6 @@ public interface DocumentMetadataRepository
             @Param("documentName") String documentName);
 
     @Modifying
-    @Query("UPDATE DocumentMetadata d SET d.status = :status WHERE d.id = :id")
-    void updateStatus(UUID id, String status);
+    @Query("UPDATE DocumentMetadata d SET d.status = :status WHERE d.documentId = :documentId")
+    void updateStatus(UUID documentId, DocumentStatus status);
 }

@@ -40,7 +40,7 @@ public class RecursiveDocumentChunkingStrategy implements IChunkingStrategy {
         int index = 0;
         for (TextSegment segment : segments) {
             chunks.add(new TextChunk(
-                    UUID.randomUUID().toString(),
+                    UUID.randomUUID(),
                     document.documentId(),
                     index++,
                     segment.text(),

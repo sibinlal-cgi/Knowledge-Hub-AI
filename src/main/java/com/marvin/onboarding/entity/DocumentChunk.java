@@ -31,7 +31,6 @@ import java.util.UUID;
 public class DocumentChunk {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private UUID id;
 
     /**
@@ -71,12 +70,13 @@ public class DocumentChunk {
 
     public DocumentChunk(UUID documentId, Integer version,
                          Integer chunkIndex, String chunkText,
-                         String chunkChecksum) {
+                         String chunkChecksum, UUID id) {
         this.documentId    = documentId;
         this.version       = version;
         this.chunkIndex    = chunkIndex;
         this.chunkText     = chunkText;
         this.chunkChecksum = chunkChecksum;
         this.createdAt     = LocalDateTime.now();
+        this.id = id;
     }
 }

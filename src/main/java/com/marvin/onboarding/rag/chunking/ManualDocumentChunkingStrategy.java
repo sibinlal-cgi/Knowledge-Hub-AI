@@ -44,7 +44,7 @@ public class ManualDocumentChunkingStrategy implements IChunkingStrategy {
 
         if (!current.isEmpty()) {
             chunks.add(current.toString());
-            textChunks.add(new TextChunk(UUID.randomUUID().toString(),
+            textChunks.add(new TextChunk(UUID.randomUUID(),
                     sourceDocument.documentId(), index++, current.toString(), sourceDocument.version()));
         }
         return textChunks;

@@ -1,5 +1,6 @@
 package com.marvin.onboarding.rag.embedding;
 
+import com.marvin.onboarding.entity.DocumentChunk;
 import com.marvin.onboarding.model.ChunkEmbedding;
 import com.marvin.onboarding.rag.model.TextChunk;
 import dev.langchain4j.data.embedding.Embedding;
@@ -20,28 +21,28 @@ public class EmbeddingServiceV2 {
 
     private final EmbeddingModel embeddingModel;
 
-    public List<ChunkEmbedding> generateEmbeddings(List<TextChunk> chunks) {
+    public List<ChunkEmbedding> generateEmbeddings(List<DocumentChunk> chunks) {
 
         int batchSize = 50;
         List<ChunkEmbedding> result = new ArrayList<>();
 
         for (int i = 0; i < chunks.size(); i += batchSize) {
-            List<TextChunk> batch =
+            List<DocumentChunk> batch =
                     chunks.subList(i, Math.min(i + batchSize, chunks.size()));
 
             List<TextSegment> segments = batch.stream()
-                    .map(chunk -> TextSegment.from(chunk.content()))
+                    .map(chunk -> TextSegment.from(chunk.getChunkText()))
                     .toList();
 
             List<Embedding> embeddings =
                     embeddingModel.embedAll(segments).content();
 
             for (int j = 0; j < batch.size(); j++) {
-                TextChunk chunk = batch.get(j);
+                DocumentChunk chunk = batch.get(j);
                 result.add(new ChunkEmbedding(
-                        UUID.randomUUID().toString(),
-                        chunk.chunkId(),
-                        chunk.documentId(),
+                        UUID.randomUUID(),
+                        chunk.getId(),
+                        chunk.getDocumentId(),
                         embeddings.get(j).vector(),
                         1 // dummy score now : // TODO: find a way to fix it.
                 ));

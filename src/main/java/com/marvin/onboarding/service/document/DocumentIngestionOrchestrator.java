@@ -1,8 +1,10 @@
 package com.marvin.onboarding.service.document;
 
 import com.marvin.onboarding.entity.DocumentChunk;
-import com.marvin.onboarding.entity.DocumentMetadata.DocumentStatus;
+import com.marvin.onboarding.exception.CustomDocumentException;
+import com.marvin.onboarding.model.DocumentStatus;
 import com.marvin.onboarding.model.SourceDocument;
+import com.marvin.onboarding.rag.embedding.EmbeddingOrchestrator;
 import com.marvin.onboarding.rag.embedding.EmbeddingService;
 import com.marvin.onboarding.rag.chunking.ChunkingService;
 import com.marvin.onboarding.rag.model.VectorDocument;
@@ -14,6 +16,7 @@ import com.marvin.onboarding.repository.VectorDocumentRepository;
 import com.marvin.onboarding.util.ChecksumUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,6 +25,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -55,17 +59,16 @@ import java.util.stream.Collectors;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DocumentIngestionOrchestrator {
 
-    private final DocumentMetadataRepository metadataRepository;
-    private final DocumentChunkRepository chunkRepository;
     private final VectorDocumentRepository vectorRepository;
     private final ChunkingService chunkingService;
     private final EmbeddingService embeddingService;
-    private final ChecksumUtil checksumUtil;
     private final InMemoryVectorStore vectorStore;
     private final DocumentUploadService documentUploadService;
     private final DocumentStatusService documentStatusService;
+    private final EmbeddingOrchestrator embeddingOrchestrator;
 
     // =========================================================================
     // STARTUP — load from DB only, zero API calls
@@ -79,25 +82,25 @@ public class DocumentIngestionOrchestrator {
      */
     @PostConstruct
     public void loadEmbeddingsOnStartup() {
-        System.out.println("\n" + "=".repeat(60));
-        System.out.println("STARTUP — Loading embeddings from DB into RAM");
-        System.out.println("=".repeat(60));
+        log.info("\n" + "=".repeat(60));
+        log.info("STARTUP — Loading embeddings from DB into RAM");
+        log.info("=".repeat(60));
 
         List<VectorDocumentEntity> entities = vectorRepository.findAllLatestVersions();
 
         if (entities.isEmpty()) {
-            System.out.println("No embeddings in DB.");
-            System.out.println("Call POST /api/documents/ingest to ingest documents.");
+            log.info("No embeddings in DB.");
+            log.info("Call POST /api/documents/ingest to ingest documents.");
         } else {
             for (VectorDocumentEntity entity : entities) {
                 List<Double> embedding = deserializeEmbedding(entity.getEmbeddingJson());
                 vectorStore.add(new VectorDocument(
                         entity.getChunkText(), entity.getSource(), embedding));
             }
-            System.out.println("Loaded " + entities.size()
+            log.info("Loaded " + entities.size()
                     + " chunks into RAM. Chatbot ready!");
         }
-        System.out.println("=".repeat(60) + "\n");
+        log.info("=".repeat(60) + "\n");
     }
 
     // =========================================================================
@@ -112,7 +115,7 @@ public class DocumentIngestionOrchestrator {
             vectorStore.add(new VectorDocument(
                     entity.getChunkText(), entity.getSource(), embedding));
         }
-        System.out.println("Reloaded " + vectorStore.getDocumentCount()
+        log.info("Reloaded " + vectorStore.getDocumentCount()
                 + " chunks from DB into RAM");
         return vectorStore.getDocumentCount();
     }
@@ -124,25 +127,32 @@ public class DocumentIngestionOrchestrator {
     @Transactional
     public IngestionResult ingest(MultipartFile file) {
 
-        SourceDocument sourceDocument = documentUploadService.processDocument(file);
+        UUID documentId = null;
+        try {
+            SourceDocument sourceDocument = documentUploadService.processDocument(file);
+            documentId = sourceDocument.documentId();
+            List<DocumentChunk> chunkTexts = chunkingService.chunkDocument(sourceDocument);
+            log.info("------------------Created " + chunkTexts.size() + " chunks-----------");
 
-        List<DocumentChunk> chunkTexts = chunkingService.chunkDocument(sourceDocument);
-        System.out.println("------------------Created " +  chunkTexts.size() + " chunks-----------");
+            // Proceed embeddings
+            embeddingOrchestrator.processEmbeddingsAsync(documentId, chunkTexts);
 
-        // Proceed embeddings
+            // ── Step 9: Mark READY ────────────────────────────────────────────────
+            // Todo: Enable JPA auditing
+            documentStatusService.updateDocumentStatus(documentId, DocumentStatus.READY);
 
-        // ── Step 9: Mark READY ────────────────────────────────────────────────
-        // Todo: Enable JPA auditing
-        documentStatusService.updateDocumentStatus(sourceDocument.documentId(), String.valueOf(DocumentStatus.READY));
+            log.info("\n" + "=".repeat(60));
+            log.info("INGESTION COMPLETE: " + sourceDocument.documentName() + " v" + sourceDocument.version());
+            log.info("=".repeat(60) + "\n");
 
-        System.out.println("\n" + "=".repeat(60));
-        System.out.println("INGESTION COMPLETE: " + sourceDocument.documentName() + " v" + sourceDocument.version());
-        System.out.println("Vector store size: " + vectorStore.getDocumentCount());
-        System.out.println("=".repeat(60) + "\n");
-
-        return IngestionResult.success(
-                sourceDocument.documentId(), sourceDocument.documentName(), sourceDocument.version(), sourceDocument.checkSum(),
-                chunkTexts.size(), 1, 1);
+            return IngestionResult.success(
+                    documentId, sourceDocument.documentName(), sourceDocument.version(), sourceDocument.checkSum(),
+                    chunkTexts.size(), 1, 1);
+        } catch (Exception ex) {
+            log.error("Unable to proceed with document ingestion:" + ex.toString());
+            if (documentId != null) documentStatusService.updateDocumentStatus(documentId, DocumentStatus.FAILED);
+            throw new CustomDocumentException("Unable to proceed with document ingestion");
+        }
     }
 
     private List<Double> generateEmbedding(String text) {

@@ -1,5 +1,6 @@
 package com.marvin.onboarding.entity;
 
+import com.marvin.onboarding.model.DocumentStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -31,7 +32,6 @@ import java.util.UUID;
 public class DocumentMetadata {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private UUID id;
 
     /**
@@ -82,13 +82,11 @@ public class DocumentMetadata {
     @Column
     private LocalDateTime completedAt;
 
-    public enum DocumentStatus {
-        PROCESSING, READY, FAILED
-    }
-
     public DocumentMetadata(UUID documentId, String documentName,
-                            String checksum, Integer version, Long fileSize) {
+                            String checksum, Integer version, Long fileSize, UUID id) {
+
         this.documentId   = documentId;
+        this.id = id;
         this.documentName = documentName;
         this.checksum     = checksum;
         this.version      = version;

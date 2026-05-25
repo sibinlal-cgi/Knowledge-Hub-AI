@@ -1,5 +1,7 @@
 package com.marvin.onboarding.service.document;
 
+import com.marvin.onboarding.entity.DocumentMetadata;
+import com.marvin.onboarding.model.DocumentStatus;
 import com.marvin.onboarding.repository.DocumentMetadataRepository;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,7 +16,7 @@ public class DocumentStatusService {
     private final DocumentMetadataRepository documentMetadataRepository;
 
     @Transactional
-    public void updateDocumentStatus(UUID id, String status) {
+    public void updateDocumentStatus(UUID id, DocumentStatus status) {
         documentMetadataRepository.updateStatus(id, status);
     }
 

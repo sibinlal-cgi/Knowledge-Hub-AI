@@ -2,6 +2,7 @@ package com.marvin.onboarding.service.document;
 
 import com.marvin.onboarding.exception.CustomDocumentException;
 import com.marvin.onboarding.entity.DocumentMetadata;
+import com.marvin.onboarding.model.DocumentStatus;
 import com.marvin.onboarding.model.SourceDocument;
 import com.marvin.onboarding.repository.DocumentMetadataRepository;
 import com.marvin.onboarding.util.ChecksumUtil;
@@ -87,15 +88,14 @@ public class DocumentUploadService {
             metadata.setVersion(version);
             metadata.setChecksum(fileChecksum);
             metadata.setFileSize(file.getSize());
-            metadata.setStatus(DocumentMetadata.DocumentStatus.PROCESSING);
+            metadata.setStatus(DocumentStatus.PROCESSING);
             metadata.setUploadedAt(LocalDateTime.now());
             metadata.setCompletedAt(null);
         } else {
             metadata = new DocumentMetadata(
-                    documentId, documentName, fileChecksum, version, file.getSize());
+                    documentId, documentName, fileChecksum, version, file.getSize(), UUID.randomUUID());
         }
         metadataRepository.save(metadata);
-
         return new SourceDocument(documentName, documentId, content, version, fileChecksum);
     }
 
