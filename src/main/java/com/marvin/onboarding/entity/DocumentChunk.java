@@ -1,7 +1,10 @@
 package com.marvin.onboarding.entity;
 
 import jakarta.persistence.*;
+import lombok.*;
+
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 /**
  * Stores each text chunk of an uploaded document.
@@ -20,18 +23,23 @@ import java.time.LocalDateTime;
         @Index(name = "idx_chunk_checksum",     columnList = "chunk_checksum"),
         @Index(name = "idx_chunk_doc_version",  columnList = "document_id, version")
 })
+@Builder
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 public class DocumentChunk {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private UUID id;
 
     /**
      * Links to document_metadata.document_id.
      * UUID of the parent document.
      */
     @Column(name = "document_id", nullable = false, length = 36)
-    private String documentId;
+    private UUID documentId;
 
     /**
      * Version of the document this chunk belongs to.
@@ -61,9 +69,7 @@ public class DocumentChunk {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
-    public DocumentChunk() {}
-
-    public DocumentChunk(String documentId, Integer version,
+    public DocumentChunk(UUID documentId, Integer version,
                          Integer chunkIndex, String chunkText,
                          String chunkChecksum) {
         this.documentId    = documentId;
@@ -73,12 +79,4 @@ public class DocumentChunk {
         this.chunkChecksum = chunkChecksum;
         this.createdAt     = LocalDateTime.now();
     }
-
-    public Long getId()              { return id; }
-    public String getDocumentId()    { return documentId; }
-    public Integer getVersion()      { return version; }
-    public Integer getChunkIndex()   { return chunkIndex; }
-    public String getChunkText()     { return chunkText; }
-    public String getChunkChecksum() { return chunkChecksum; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
 }

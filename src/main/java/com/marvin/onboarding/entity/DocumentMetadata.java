@@ -32,7 +32,7 @@ public class DocumentMetadata {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private String id;
+    private UUID id;
 
     /**
      * UUID assigned on first upload of a filename.
@@ -40,7 +40,7 @@ public class DocumentMetadata {
      * Links to document_chunks and vector_documents tables.
      */
     @Column(name = "document_id", nullable = false, unique = true, length = 36)
-    private String documentId;
+    private UUID documentId;
 
     /**
      * Original filename of the uploaded document.
@@ -86,7 +86,7 @@ public class DocumentMetadata {
         PROCESSING, READY, FAILED
     }
 
-    public DocumentMetadata(String documentId, String documentName,
+    public DocumentMetadata(UUID documentId, String documentName,
                             String checksum, Integer version, Long fileSize) {
         this.documentId   = documentId;
         this.documentName = documentName;

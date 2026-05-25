@@ -5,16 +5,17 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface DocumentChunkRepository
-        extends JpaRepository<DocumentChunk, Long> {
+        extends JpaRepository<DocumentChunk, UUID> {
 
     // Load all chunks for a document version in order
     List<DocumentChunk> findByDocumentIdAndVersionOrderByChunkIndex(
-            String documentId, Integer version);
+            UUID documentId, Integer version);
 
     // Check if a chunk with this checksum already exists
     // Used for chunk deduplication
@@ -27,8 +28,8 @@ public interface DocumentChunkRepository
     Optional<DocumentChunk> findFirstByChunkChecksum(@Param("checksum") String checksum);
 
     // Count chunks for a document version
-    long countByDocumentIdAndVersion(String documentId, Integer version);
+    long countByDocumentIdAndVersion(UUID documentId, Integer version);
 
     // Delete chunks for a document version (used on re-ingest)
-    void deleteByDocumentIdAndVersion(String documentId, Integer version);
+    void deleteByDocumentIdAndVersion(UUID documentId, Integer version);
 }

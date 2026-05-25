@@ -1,5 +1,6 @@
 package com.marvin.onboarding.util;
 
+import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.stereotype.Component;
 
 import java.security.MessageDigest;
@@ -67,5 +68,9 @@ public class ChecksumUtil {
             sb.append(String.format("%02x", b));
         }
         return sb.toString();
+    }
+
+    public static String calculateCheckSum(String content) {
+        return DigestUtils.sha256Hex(content);
     }
 }

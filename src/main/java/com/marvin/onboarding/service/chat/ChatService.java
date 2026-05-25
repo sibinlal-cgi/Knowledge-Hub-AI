@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class ChatService {
@@ -35,6 +36,15 @@ public class ChatService {
 
     @Autowired
     private EmbeddingService embeddingService; // ← ADDED: needed for semantic cache
+
+    private static final Set<String> GREETINGS = Set.of(
+            "hi",
+            "hello",
+            "hey",
+            "good morning",
+            "good afternoon",
+            "good evening"
+    );
 
     public String getResponse(String username, String userMessage) throws IOException {
 
@@ -406,21 +416,17 @@ Would you like to contact the admin team for immediate help, or would you like t
     }
 
     private boolean isGreeting(String message) {
-        String msg = message.toLowerCase()
-                .trim()
-                .replaceAll("\\s+", " ")
-                .replaceAll("[^a-z\\s]", "");
 
-        if (msg.equals("hi") || msg.equals("hello") || msg.equals("hey")
-                || msg.equals("good morning") || msg.equals("good afternoon")
-                || msg.equals("good evening")) {
-            return true;
+        if (message == null || message.isBlank()) {
+            return false;
         }
 
-        String msgNoSpaces = msg.replaceAll("\\s+", "");
-        return msgNoSpaces.equals("hi")
-                || msgNoSpaces.equals("hello")
-                || msgNoSpaces.equals("hey");
+        String normalized = message.toLowerCase()
+                .replaceAll("[^a-z\\s]", "")
+                .replaceAll("\\s+", " ")
+                .trim();
+
+        return GREETINGS.contains(normalized);
     }
 
     private String mapSelectionToQuery(int selection) {

@@ -1,11 +1,10 @@
 package com.marvin.onboarding.service.document;
 
 import com.marvin.onboarding.entity.DocumentChunk;
-import com.marvin.onboarding.entity.DocumentMetadata;
 import com.marvin.onboarding.entity.DocumentMetadata.DocumentStatus;
 import com.marvin.onboarding.model.SourceDocument;
 import com.marvin.onboarding.rag.embedding.EmbeddingService;
-import com.marvin.onboarding.rag.ingestion.ChunkingService;
+import com.marvin.onboarding.rag.chunking.ChunkingService;
 import com.marvin.onboarding.rag.model.VectorDocument;
 import com.marvin.onboarding.rag.model.VectorDocumentEntity;
 import com.marvin.onboarding.rag.vectorstore.InMemoryVectorStore;
@@ -13,7 +12,6 @@ import com.marvin.onboarding.repository.DocumentChunkRepository;
 import com.marvin.onboarding.repository.DocumentMetadataRepository;
 import com.marvin.onboarding.repository.VectorDocumentRepository;
 import com.marvin.onboarding.util.ChecksumUtil;
-import com.marvin.onboarding.util.FileParserUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -129,61 +126,10 @@ public class DocumentIngestionOrchestrator {
 
         SourceDocument sourceDocument = documentUploadService.processDocument(file);
 
-        // ── Step 7: Chunk the document ───────────────────────────────────────
-        // Reusing existing ChunkingService — unchanged as requested
-        List<String> chunkTexts = chunkingService.chunkDocument(sourceDocument.content());
-        System.out.println("Created " + chunkTexts.size() + " chunks");
+        List<DocumentChunk> chunkTexts = chunkingService.chunkDocument(sourceDocument);
+        System.out.println("------------------Created " +  chunkTexts.size() + " chunks-----------");
 
-        int newEmbeddings = 0;
-        int reusedEmbeddings = 0;
-
-        // ── Step 8: Process each chunk ───────────────────────────────────────
-        for (int i = 0; i < chunkTexts.size(); i++) {
-            String chunkText = chunkTexts.get(i);
-
-            // 8a. Generate chunk checksum (SHA-256)
-            String chunkChecksum = checksumUtil.sha256(chunkText);
-
-            // 8b. Check for duplicate chunk → reuse embedding if exists
-            List<Double> embedding;
-            Optional<DocumentChunk> existingChunk =
-                    chunkRepository.findFirstByChunkChecksum(chunkChecksum);
-
-            if (existingChunk.isPresent()) {
-                // Chunk text is identical to a previously embedded chunk
-                VectorDocumentEntity existingVector =
-                        vectorRepository.findByChunkId(existingChunk.get().getId());
-
-                if (existingVector != null) {
-                    // Reuse existing embedding — no API call needed
-                    embedding = deserializeEmbedding(existingVector.getEmbeddingJson());
-                    reusedEmbeddings++;
-                    System.out.println("Reused embedding chunk " + i);
-                } else {
-                    embedding = generateEmbedding(chunkText);
-                    newEmbeddings++;
-                }
-            } else {
-                // 8d. New chunk — generate embedding via Gemini API
-                embedding = generateEmbedding(chunkText);
-                newEmbeddings++;
-            }
-
-            // 8c. Save chunk to document_chunks table
-            DocumentChunk chunk = new DocumentChunk(
-                    sourceDocument.documentId(), sourceDocument.version(), i, chunkText, chunkChecksum);
-            chunkRepository.save(chunk);
-
-            // 8e. Save embedding to vector_documents table
-            String embeddingJson = serializeEmbedding(embedding);
-            VectorDocumentEntity vectorEntity = new VectorDocumentEntity(
-                    sourceDocument.documentId(), chunk.getId(), sourceDocument.version(),
-                    sourceDocument.documentName(), chunkText, embeddingJson, chunkChecksum);
-            vectorRepository.save(vectorEntity);
-
-            // 8f. Add to InMemoryVectorStore for immediate retrieval
-            vectorStore.add(new VectorDocument(chunkText, sourceDocument.documentName(), embedding));
-        }
+        // Proceed embeddings
 
         // ── Step 9: Mark READY ────────────────────────────────────────────────
         // Todo: Enable JPA auditing
@@ -191,14 +137,12 @@ public class DocumentIngestionOrchestrator {
 
         System.out.println("\n" + "=".repeat(60));
         System.out.println("INGESTION COMPLETE: " + sourceDocument.documentName() + " v" + sourceDocument.version());
-        System.out.println("New embeddings:    " + newEmbeddings);
-        System.out.println("Reused embeddings: " + reusedEmbeddings);
         System.out.println("Vector store size: " + vectorStore.getDocumentCount());
         System.out.println("=".repeat(60) + "\n");
 
         return IngestionResult.success(
                 sourceDocument.documentId(), sourceDocument.documentName(), sourceDocument.version(), sourceDocument.checkSum(),
-                chunkTexts.size(), newEmbeddings, reusedEmbeddings);
+                chunkTexts.size(), 1, 1);
     }
 
     private List<Double> generateEmbedding(String text) {

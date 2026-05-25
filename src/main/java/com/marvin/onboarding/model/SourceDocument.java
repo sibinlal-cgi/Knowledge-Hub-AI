@@ -1,4 +1,6 @@
 package com.marvin.onboarding.model;
 
-public record SourceDocument(String documentName, String documentId, String content, Integer version, String checkSum) {
+import java.util.UUID;
+
+public record SourceDocument(String documentName, UUID documentId, String content, Integer version, String checkSum) {
 }

@@ -62,7 +62,7 @@ public class DocumentUploadService {
         Optional<DocumentMetadata> existingDoc =
                 metadataRepository.findLatestByDocumentName(documentName);
 
-        String documentId;
+        UUID documentId;
         int version;
 
         if (existingDoc.isPresent()) {
@@ -72,7 +72,7 @@ public class DocumentUploadService {
             System.out.println("New version: " + documentName + " v" + version);
         } else {
             // Brand new document
-            documentId = UUID.randomUUID().toString();
+            documentId = UUID.randomUUID();
             version = 1;
             System.out.println("New document: " + documentName);
         }

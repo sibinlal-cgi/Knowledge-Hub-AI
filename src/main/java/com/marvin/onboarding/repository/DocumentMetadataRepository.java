@@ -12,10 +12,10 @@ import java.util.UUID;
 
 @Repository
 public interface DocumentMetadataRepository
-        extends JpaRepository<DocumentMetadata, Long> {
+        extends JpaRepository<DocumentMetadata, UUID> {
 
     // Find document by its UUID
-    Optional<DocumentMetadata> findByDocumentId(String documentId);
+    Optional<DocumentMetadata> findByDocumentId(UUID documentId);
 
     // Check if a file with this exact checksum already exists
     // Used for duplicate upload detection
@@ -33,5 +33,5 @@ public interface DocumentMetadataRepository
 
     @Modifying
     @Query("UPDATE DocumentMetadata d SET d.status = :status WHERE d.id = :id")
-    void updateStatus(String id, String status);
+    void updateStatus(UUID id, String status);
 }

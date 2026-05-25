@@ -63,6 +63,8 @@ dependencies {
     // postgres
     implementation 'org.postgresql:postgresql:42.7.3'
     implementation 'com.pgvector:pgvector:0.1.4'
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
 
     // Guava (required)
     implementation 'com.google.guava:guava:33.2.1-jre'

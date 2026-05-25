@@ -12,6 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * REST controller for document ingestion.
@@ -93,7 +94,7 @@ public class DocumentIngestionController {
      * Get metadata of one specific document by its UUID.
      */
     @GetMapping("/{documentId}")
-    public ResponseEntity<?> getDocument(@PathVariable String documentId) {
+    public ResponseEntity<?> getDocument(@PathVariable UUID documentId) {
         return metadataRepository.findByDocumentId(documentId)
                 .<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());

@@ -14,7 +14,7 @@ public class DocumentStatusService {
     private final DocumentMetadataRepository documentMetadataRepository;
 
     @Transactional
-    public void updateDocumentStatus(String id, String status) {
+    public void updateDocumentStatus(UUID id, String status) {
         documentMetadataRepository.updateStatus(id, status);
     }
 
