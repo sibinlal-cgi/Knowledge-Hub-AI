@@ -52,7 +52,7 @@ function sendMessage() {
     appendMessage("user", message);
     input.value = "";
 
-    fetch("/chat", {
+    fetch("/chat/v2", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

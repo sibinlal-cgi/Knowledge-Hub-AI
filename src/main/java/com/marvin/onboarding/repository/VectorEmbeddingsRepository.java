@@ -43,7 +43,7 @@ public class VectorEmbeddingsRepository {
     public List<ChunkEmbedding> findTopKSimilar(String vector, int topK) {
         return jdbcTemplate.query("""
                 SELECT id, chunk_id, embedding,
-                       (1 - (embedding <-> ?::halfvec)) AS score
+                       (1 - (embedding <=> ?::halfvec)) AS score
                 FROM chunk_embeddings
                 ORDER BY embedding <=> ?::halfvec
                 LIMIT ?

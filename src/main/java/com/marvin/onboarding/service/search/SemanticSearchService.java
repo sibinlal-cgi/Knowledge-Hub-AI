@@ -80,6 +80,4 @@ public class SemanticSearchService {
         // TODO: Need to decide on the fallback feature.
         throw new CustomOnboardingException("Unable to proceed with user chat");
     }
-
-
 }

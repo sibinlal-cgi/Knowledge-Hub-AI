@@ -15,8 +15,8 @@ import java.util.Map;
 @RequestMapping("/chat")
 public class ChatController {
 
-    private ChatService chatService;
-    private ChatServiceV2 chatServiceV2;
+    private final ChatService chatService;
+    private final ChatServiceV2 chatServiceV2;
 
     @PostMapping
     public ResponseEntity<String> chat(@RequestBody Map<String,String> payload) {
@@ -40,10 +40,10 @@ public class ChatController {
         String question = payload.get("message");
 
         try{
-            String answer = chatService.getResponse(username,question);
+            String answer = chatServiceV2.chat(question);
             return ResponseEntity.ok(answer);
         }
-        catch(IOException e){
+        catch(Exception e){
             return ResponseEntity.status(500).body(e.getMessage());
         }
     }
