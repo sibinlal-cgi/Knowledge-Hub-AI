@@ -10,6 +10,7 @@ import com.marvin.onboarding.rag.service.ChunkPersistanceService;
 import com.marvin.onboarding.repository.DocumentMetadataRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +24,7 @@ public class ChunkingService {
     private final DocumentMetadataRepository documentMetadataRepository;
     private final ChunkPersistanceService chunkPersistanceService;
 
+    @Transactional(rollbackFor = Exception.class)
     public List<DocumentChunk> chunkDocument(SourceDocument document) {
         Optional<DocumentMetadata> documentEntity = documentMetadataRepository.findByDocumentId(document.documentId());
         if (documentEntity.isEmpty()) throw new CustomDocumentException("Could not find the document");

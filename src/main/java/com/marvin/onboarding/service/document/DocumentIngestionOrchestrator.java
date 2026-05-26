@@ -124,20 +124,18 @@ public class DocumentIngestionOrchestrator {
     // MAIN INGESTION — called via POST /api/documents/ingest
     // =========================================================================
 
-    @Transactional
     public IngestionResult ingest(MultipartFile file) {
 
         UUID documentId = null;
         try {
             SourceDocument sourceDocument = documentUploadService.processDocument(file);
             documentId = sourceDocument.documentId();
+
             List<DocumentChunk> chunkTexts = chunkingService.chunkDocument(sourceDocument);
             log.info("------------------Created " + chunkTexts.size() + " chunks-----------");
 
-            // Proceed embeddings
             embeddingOrchestrator.processEmbeddingsAsync(documentId, chunkTexts);
 
-            // ── Step 9: Mark READY ────────────────────────────────────────────────
             // Todo: Enable JPA auditing
             documentStatusService.updateDocumentStatus(documentId, DocumentStatus.READY);
 

@@ -1,7 +1,6 @@
 package com.marvin.onboarding.rag.service;
 
 import com.marvin.onboarding.model.ChunkEmbedding;
-import com.marvin.onboarding.repository.VectorDocumentRepository;
 import com.marvin.onboarding.repository.VectorEmbeddingsRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

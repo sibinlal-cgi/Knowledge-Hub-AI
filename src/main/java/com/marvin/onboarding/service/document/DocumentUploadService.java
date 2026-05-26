@@ -10,6 +10,7 @@ import com.marvin.onboarding.util.FileParserUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -27,6 +28,7 @@ public class DocumentUploadService {
     private final FileParserUtil fileParserUtil;
     private final FileValidationService fileValidationService;
 
+    @Transactional(rollbackFor = Exception.class)
     public SourceDocument processDocument(MultipartFile file) {
 
         fileValidationService.validateFile(file);

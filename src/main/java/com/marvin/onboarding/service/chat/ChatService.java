@@ -420,7 +420,6 @@ Would you like to contact the admin team for immediate help, or would you like t
         if (message == null || message.isBlank()) {
             return false;
         }
-
         String normalized = message.toLowerCase()
                 .replaceAll("[^a-z\\s]", "")
                 .replaceAll("\\s+", " ")
