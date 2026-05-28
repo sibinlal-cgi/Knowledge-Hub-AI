@@ -74,7 +74,19 @@ public class SemanticSearchService {
             }
             throw new CustomOnboardingException("Unable to proceed with user chat: " + ex.getMessage(), ex);
         }
+        
         log.info("Semantic search completed for query: {}", query);
+        log.info("--- Retrieved Chunks (Top {}) ---", results.size());
+        for (int i = 0; i < results.size(); i++) {
+            RetrievedChunk rc = results.get(i);
+            String snippet = rc.getContent().length() > 100 
+                    ? rc.getContent().substring(0, 100).replace("\n", " ") + "..." 
+                    : rc.getContent().replace("\n", " ");
+            log.info("[{}] Score: {} | DocID: {} | Content: {}", 
+                     i + 1, String.format("%.4f", rc.getScore()), rc.getDocumentId(), snippet);
+        }
+        log.info("----------------------------------");
+
         return SemanticSearchResponse.builder()
                 .query(query)
                 .chunks(results)

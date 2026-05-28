@@ -22,7 +22,7 @@ public class ContextBuilder {
         for (RetrievedChunk chunk : request.getChunks()) {
             String content = chunk.getContent();
             // This will ignore results when the score is greater than .5
-            //if(chunk.getScore() < 0.5) continue; // TODO: check this later by evaluating results
+            if(chunk.getScore() < 0.5) continue; // TODO: check this later by evaluating results
             String formattedChunk = formatChunk(index++, content);
             if (totalLength + formattedChunk.length() > Constants.MAX_CONTEXT_CHARS) {
                 break; // to avoid token exploitation
@@ -34,6 +34,8 @@ public class ContextBuilder {
         String historyContext = buildHistory(request.getHistory());
         String finalPrompt = buildPrompt(request.getQuery(), contextBuilder.toString(), historyContext);
         log.info("Context built with {} characters", totalLength);
+        log.info("---Final prompt:---/n" + finalPrompt);
+        log.info("-------------------------------------");
 
         return ContextResponse.builder()
                 .prompt(finalPrompt)
@@ -58,8 +60,9 @@ public class ContextBuilder {
                     - Answer ONLY from the provided context
                     - Use the CONVERSATION HISTORY to understand follow-up questions
                     - If partial information is available, provide the best possible answer
-                    - If no relevant info exists, say:
-                         "I could not find relevant information in the provided documents."
+                    - If the CONTEXT does not contain the answer, you may use your general knowledge to help the user
+                    - If you use your general knowledge, add a disclaimer: "(Note: This information is not from the official onboarding
+                         documents.)"
                     - Be concise and clear
                 
                 ---------------------
@@ -76,7 +79,8 @@ public class ContextBuilder {
                 ANSWER:
                 """.formatted(history, context, query);
     }
-
+// - If no relevant info exists, say:
+//                         "I could not find relevant information in the provided documents."
     private String formatChunk(int index, String content) {
         return "\n[" + index + "] " + content + "\n";
     }

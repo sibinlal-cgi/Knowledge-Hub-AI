@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -42,7 +43,7 @@ public class ChatServiceV2 {
             List<ChatMessage> history = chatMessageRepository.findTop10ByUserOrderByTimestampDesc(user);
             List<ChatMessage> recentHistory = history.stream().limit(6).toList();
             // Reverse so oldest is first in the prompt
-            java.util.List<ChatMessage> chronologicalHistory = new java.util.ArrayList<>(recentHistory);
+            List<ChatMessage> chronologicalHistory = new ArrayList<>(recentHistory);
             Collections.reverse(chronologicalHistory);
 
             // Perform Semantic Search
