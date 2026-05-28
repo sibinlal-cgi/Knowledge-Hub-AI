@@ -12,6 +12,7 @@ import com.marvin.onboarding.service.llm.LlmResponse;
 import com.marvin.onboarding.service.search.SemanticSearchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,12 +40,7 @@ public class ChatServiceV2 {
             User user = userRepository.findByUsername(username)
                     .orElseThrow(() -> new CustomOnboardingException("User not found: " + username));
 
-            // Fetch Chat History (Top 6 = Last 3 user/assistant turns)
-            List<ChatMessage> history = chatMessageRepository.findTop10ByUserOrderByTimestampDesc(user);
-            List<ChatMessage> recentHistory = history.stream().limit(6).toList();
-            // Reverse so oldest is first in the prompt
-            List<ChatMessage> chronologicalHistory = new ArrayList<>(recentHistory);
-            Collections.reverse(chronologicalHistory);
+            List<ChatMessage> chronologicalHistory = geChatHistory(user);
 
             // Perform Semantic Search
             SemanticSearchResponse searchResponse = semanticSearchService.search(question);
@@ -77,6 +73,17 @@ public class ChatServiceV2 {
             log.error("Error in retrieving answer from Onboarding agent", ex);
             throw new CustomOnboardingException("Error in retrieving answer from Onboarding agent");
         }
+    }
+
+    @NotNull
+    private List<ChatMessage> geChatHistory(User user) {
+        // Fetch Chat History (Top 6 = Last 3 user/assistant turns)
+        List<ChatMessage> history = chatMessageRepository.findTop10ByUserOrderByTimestampDesc(user);
+        List<ChatMessage> recentHistory = history.stream().limit(6).toList();
+        // Reverse so oldest is first in the prompt
+        List<ChatMessage> chronologicalHistory = new ArrayList<>(recentHistory);
+        Collections.reverse(chronologicalHistory);
+        return chronologicalHistory;
     }
 
     private String fallbackResponse() {

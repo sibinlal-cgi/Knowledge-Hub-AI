@@ -20,13 +20,13 @@ public class ChunkPersistanceService {
     private final DocumentChunkRepository documentChunkRepository;
     private final ChecksumUtil checksumUtil;
 
-    public List<DocumentChunk> saveChunks(UUID documentId, List<TextChunk> chunks) {
+    public List<DocumentChunk> saveChunks(UUID documentId, String documentName, List<TextChunk> chunks) {
         List<DocumentChunk> savedChunkEntities = new ArrayList<>();
         int index = 0;
         for (TextChunk chunk : chunks) {
             String chunkHash = checksumUtil.calculateCheckSum(chunk.content());
             DocumentChunk chunkEntity = new DocumentChunk(
-                    documentId, chunk.docVersion(), index++, chunk.content(), chunkHash, UUID.randomUUID());
+                    documentId, chunk.docVersion(), index++, chunk.content(), chunkHash, UUID.randomUUID(), documentName);
             try {
                 // Todo:  find duplicates chunks and skip it
                 documentChunkRepository.saveAndFlush(chunkEntity);

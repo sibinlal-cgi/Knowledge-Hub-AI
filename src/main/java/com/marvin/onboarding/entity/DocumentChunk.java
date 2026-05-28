@@ -40,6 +40,9 @@ public class DocumentChunk {
     @Column(name = "document_id", nullable = false, length = 36)
     private UUID documentId;
 
+    @Column(name = "document_name", nullable = false)
+    private String documentName;
+
     /**
      * Version of the document this chunk belongs to.
      * Matches document_metadata.version.
@@ -70,7 +73,7 @@ public class DocumentChunk {
 
     public DocumentChunk(UUID documentId, Integer version,
                          Integer chunkIndex, String chunkText,
-                         String chunkChecksum, UUID id) {
+                         String chunkChecksum, UUID id, String documentName) {
         this.documentId    = documentId;
         this.version       = version;
         this.chunkIndex    = chunkIndex;
@@ -78,5 +81,6 @@ public class DocumentChunk {
         this.chunkChecksum = chunkChecksum;
         this.createdAt     = LocalDateTime.now();
         this.id = id;
+        this.documentName = documentName;
     }
 }

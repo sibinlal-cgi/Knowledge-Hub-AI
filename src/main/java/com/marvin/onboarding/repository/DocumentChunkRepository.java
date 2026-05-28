@@ -3,6 +3,7 @@ package com.marvin.onboarding.repository;
 import com.marvin.onboarding.entity.DocumentChunk;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +21,9 @@ public interface DocumentChunkRepository
     // Check if a chunk with this checksum already exists
     // Used for chunk deduplication
     boolean existsByChunkChecksum(String chunkChecksum);
+
+    // Bulk lookup by checksums
+    List<DocumentChunk> findByChunkChecksumIn(Collection<String> checksums);
 
     // Find existing chunk by checksum
     // Used to reuse embeddings for unchanged chunks

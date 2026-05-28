@@ -21,9 +21,12 @@ public class ContextBuilder {
 
         for (RetrievedChunk chunk : request.getChunks()) {
             String content = chunk.getContent();
+            String sourceName = chunk.getDocumentName();
+            
             // This will ignore results when the score is greater than .5
             if(chunk.getScore() < 0.5) continue; // TODO: check this later by evaluating results
-            String formattedChunk = formatChunk(index++, content);
+            
+            String formattedChunk = formatChunk(index++, content, sourceName);
             if (totalLength + formattedChunk.length() > Constants.MAX_CONTEXT_CHARS) {
                 break; // to avoid token exploitation
             }
@@ -58,6 +61,8 @@ public class ContextBuilder {
                 
                 Rules:
                     - Answer ONLY from the provided context
+                    - At the end of your answer, clearly state the source in the format: [source: filename]. If
+                       multiple sources are used, list them all.
                     - Use the CONVERSATION HISTORY to understand follow-up questions
                     - If partial information is available, provide the best possible answer
                     - If the CONTEXT does not contain the answer, you may use your general knowledge to help the user
@@ -81,8 +86,10 @@ public class ContextBuilder {
     }
 // - If no relevant info exists, say:
 //                         "I could not find relevant information in the provided documents."
-    private String formatChunk(int index, String content) {
-        return "\n[" + index + "] " + content + "\n";
+
+
+    private String formatChunk(int index, String content, String sourceName) {
+        return "\n--- Chunk " + index + " [Source: " + sourceName + "] ---\n" + content + "\n";
     }
 
     private void validate(ContextRequest request) {

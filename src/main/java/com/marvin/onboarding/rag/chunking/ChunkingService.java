@@ -31,7 +31,7 @@ public class ChunkingService {
         // Todo: Read chunking type from api request
         IChunkingStrategy strategy = chunkingStrategyFactory.getChunkingStrategy(ChunkingType.RECURSIVE);
         List<TextChunk> documentChunks = strategy.getChunks(document);
-        return chunkPersistanceService.saveChunks(document.documentId(), documentChunks);
+        return chunkPersistanceService.saveChunks(document.documentId(), document.documentName(), documentChunks);
     }
 
     public List<String> chunkDocumentOld(SourceDocument sourceDocument) {

@@ -32,6 +32,7 @@ create table document_chunks
     id             UUID
         primary key,
     document_id   UUID             not null,
+    document_name varchar(255)  not null,
     version        integer                 not null,
     chunk_index    integer                 not null,
     chunk_text     text                    not null,

@@ -63,6 +63,7 @@ public class SemanticSearchService {
                             .documentId(chunk.getDocumentId())
                             .content(chunk.getChunkText())
                             .score(embedding.score())
+                            .documentName(chunk.getDocumentName())
                             .build());
                 }
 

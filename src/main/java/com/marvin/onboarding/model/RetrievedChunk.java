@@ -11,6 +11,7 @@ public class RetrievedChunk {
 
     private UUID chunkId;
     private UUID documentId;
+    private String documentName;
     private String content;
     private double score;
 }
