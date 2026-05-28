@@ -1,6 +1,11 @@
 package com.marvin.onboarding.service.chat;
 
+import com.marvin.onboarding.entity.ChatMessage;
+import com.marvin.onboarding.entity.User;
+import com.marvin.onboarding.exception.CustomOnboardingException;
 import com.marvin.onboarding.model.*;
+import com.marvin.onboarding.repository.ChatMessageRepository;
+import com.marvin.onboarding.repository.UserRepository;
 import com.marvin.onboarding.service.llm.ILlmService;
 import com.marvin.onboarding.service.llm.LlmRequest;
 import com.marvin.onboarding.service.llm.LlmResponse;
@@ -8,7 +13,9 @@ import com.marvin.onboarding.service.search.SemanticSearchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.List;
 
 @Service
@@ -19,34 +26,56 @@ public class ChatServiceV2 {
     private final SemanticSearchService semanticSearchService;
     private final ContextBuilder contextBuilder;
     private final ILlmService llmService;
+    private final ChatMessageRepository chatMessageRepository;
+    private final UserRepository userRepository;
 
-    public String chat(String question) {
-        String answer = "";
+    @Transactional
+    public String chat(String username, String question) {
         try {
             validateQuestion(question);
+
+            // Fetch User
+            User user = userRepository.findByUsername(username)
+                    .orElseThrow(() -> new CustomOnboardingException("User not found: " + username));
+
+            // Fetch Chat History (Top 6 = Last 3 user/assistant turns)
+            List<ChatMessage> history = chatMessageRepository.findTop10ByUserOrderByTimestampDesc(user);
+            List<ChatMessage> recentHistory = history.stream().limit(6).toList();
+            // Reverse so oldest is first in the prompt
+            java.util.List<ChatMessage> chronologicalHistory = new java.util.ArrayList<>(recentHistory);
+            Collections.reverse(chronologicalHistory);
+
+            // Perform Semantic Search
             SemanticSearchResponse searchResponse = semanticSearchService.search(question);
             List<RetrievedChunk> chunks = searchResponse.getChunks();
             if (chunks == null || chunks.isEmpty()) {
                 return fallbackResponse();
             }
 
-            // build context
+            // Build Context with History
             ContextResponse contextResponse = contextBuilder.buildContext(ContextRequest.builder()
                     .query(question)
-                    .chunks(chunks).build());
+                    .chunks(chunks)
+                    .history(chronologicalHistory)
+                    .build());
 
-            // LLM call
+            // LLM Call
             LlmResponse llmResponse = llmService.generate(LlmRequest.builder()
                     .prompt(contextResponse.getPrompt())
                     .build());
 
-            return llmResponse.getAnswer();
+            String answer = llmResponse.getAnswer();
+
+            // Save new messages to History
+            chatMessageRepository.save(new ChatMessage(user, "user", question));
+            chatMessageRepository.save(new ChatMessage(user, "assistant", answer));
+
+            return answer;
 
         } catch (Exception ex) {
-            log.error("Error in retrieving answer from Onboarding agent");
+            log.error("Error in retrieving answer from Onboarding agent", ex);
+            throw new CustomOnboardingException("Error in retrieving answer from Onboarding agent");
         }
-
-        return answer;
     }
 
     private String fallbackResponse() {
@@ -58,6 +87,4 @@ public class ChatServiceV2 {
             throw new IllegalArgumentException("Query cant be empty");
         }
     }
-
-
 }

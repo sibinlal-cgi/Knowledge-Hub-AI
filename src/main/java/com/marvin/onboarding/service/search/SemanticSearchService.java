@@ -40,7 +40,14 @@ public class SemanticSearchService {
                 String vectorString = VectorUtility.toPgVectorString(queryEmbedding.vector());
                 List<ChunkEmbedding> similarEmbeddings = vectorEmbeddingsRepository
                         .findTopKSimilar(vectorString, topK);
-                if (similarEmbeddings.isEmpty()) doFallBackChat();
+                        
+                if (similarEmbeddings == null || similarEmbeddings.isEmpty()) {
+                    log.warn("No similar embeddings found for query: {}", query);
+                    return SemanticSearchResponse.builder()
+                            .query(query)
+                            .chunks(results) // empty list
+                            .build();
+                }
 
                 List<UUID> chunkIds = similarEmbeddings.stream()
                         .map(ChunkEmbedding::chunkId)
@@ -61,7 +68,11 @@ public class SemanticSearchService {
 
             }
         } catch (Exception ex) {
-            throw new CustomOnboardingException("Unable to proceed with user chat" + ex.getMessage());
+            log.error("Error during semantic search for query: {}", query, ex);
+            if (ex instanceof CustomOnboardingException) {
+                throw (CustomOnboardingException) ex;
+            }
+            throw new CustomOnboardingException("Unable to proceed with user chat: " + ex.getMessage(), ex);
         }
         log.info("Semantic search completed for query: {}", query);
         return SemanticSearchResponse.builder()
@@ -74,10 +85,5 @@ public class SemanticSearchService {
         List<DocumentChunk> chunkEntities = documentChunkRepository.findAllById(chunkIds);
         return chunkEntities.stream()
                 .collect(Collectors.toMap(DocumentChunk::getId, val -> val));
-    }
-
-    public void doFallBackChat() {
-        // TODO: Need to decide on the fallback feature.
-        throw new CustomOnboardingException("Unable to proceed with user chat");
     }
 }

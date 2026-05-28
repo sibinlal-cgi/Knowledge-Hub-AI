@@ -4,9 +4,9 @@ public class VectorUtility {
 
     // db to float array.
     public static float[] parseVector(String vectorStr) {
-        System.out.println("vector str before------: " + vectorStr);
+        //System.out.println("vector str before------: " + vectorStr);
         String cleaned = vectorStr.replaceAll("[\\[\\]]", "");
-        System.out.println("vector str after------: " + cleaned);
+        //System.out.println("vector str after------: " + cleaned);
 
         String[] parts = cleaned.split(",");
         float[] vector = new float[parts.length];

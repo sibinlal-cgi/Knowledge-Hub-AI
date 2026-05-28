@@ -40,7 +40,7 @@ public class ChatController {
         String question = payload.get("message");
 
         try{
-            String answer = chatServiceV2.chat(question);
+            String answer = chatServiceV2.chat(username, question);
             return ResponseEntity.ok(answer);
         }
         catch(Exception e){

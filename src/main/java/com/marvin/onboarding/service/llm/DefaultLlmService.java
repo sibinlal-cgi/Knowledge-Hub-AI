@@ -33,8 +33,8 @@ public class DefaultLlmService implements ILlmService {
                     .answer(response.trim())
                     .build();
         } catch (Exception ex) {
-            log.error("Error while calling LLM", ex);
-            throw new RuntimeException("LLM generation failed");
+            log.error("Error while calling LLM" + ex.getMessage());
+            throw new RuntimeException("LLM generation failed", ex.getCause());
         }
     }
 

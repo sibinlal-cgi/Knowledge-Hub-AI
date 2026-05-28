@@ -1,8 +1,11 @@
 package com.marvin.onboarding.model;
 
 import com.marvin.onboarding.constants.Constants;
+import com.marvin.onboarding.entity.ChatMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 @Component
 @Slf4j
@@ -28,7 +31,8 @@ public class ContextBuilder {
             totalLength = totalLength + formattedChunk.length();
         }
 
-        String finalPrompt = buildPrompt(request.getQuery(), contextBuilder.toString());
+        String historyContext = buildHistory(request.getHistory());
+        String finalPrompt = buildPrompt(request.getQuery(), contextBuilder.toString(), historyContext);
         log.info("Context built with {} characters", totalLength);
 
         return ContextResponse.builder()
@@ -36,18 +40,31 @@ public class ContextBuilder {
                 .build();
     }
 
-    private String buildPrompt(String query, String context) {
+    private String buildHistory(List<ChatMessage> history) {
+        if (history == null || history.isEmpty()) return "No prior conversation.";
+        StringBuilder sb = new StringBuilder();
+        for (ChatMessage msg : history) {
+            sb.append(msg.getRole().toUpperCase()).append(": ").append(msg.getMessage()).append("\n");
+        }
+        return sb.toString();
+    }
+
+    private String buildPrompt(String query, String context, String history) {
 
         return """
                 You are an AI assistant helping users with onboarding instructions.
                 
                 Rules:
                     - Answer ONLY from the provided context
+                    - Use the CONVERSATION HISTORY to understand follow-up questions
                     - If partial information is available, provide the best possible answer
                     - If no relevant info exists, say:
                          "I could not find relevant information in the provided documents."
                     - Be concise and clear
                 
+                ---------------------
+                CONVERSATION HISTORY:
+                %s
                 ---------------------
                 CONTEXT:
                 %s
@@ -57,7 +74,7 @@ public class ContextBuilder {
                 %s
                 
                 ANSWER:
-                """.formatted(context, query);
+                """.formatted(history, context, query);
     }
 
     private String formatChunk(int index, String content) {
