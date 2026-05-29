@@ -27,7 +27,9 @@ public class DefaultLlmService implements ILlmService {
                 throw new RuntimeException("Empty response from LLM");
             }
 
-            log.info("LLM response generated successfully");
+            log.info("-------LLM response generated successfully---------");
+            log.info(response);
+            log.info("---------------------------");
 
             return LlmResponse.builder()
                     .answer(response.trim())

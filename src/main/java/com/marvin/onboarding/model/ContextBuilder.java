@@ -23,7 +23,7 @@ public class ContextBuilder {
             String content = chunk.getContent();
             String sourceName = chunk.getDocumentName();
             
-            // This will ignore results when the score is greater than .5
+            // This will ignore results when the score is less than 0.5
             if(chunk.getScore() < 0.5) continue; // TODO: check this later by evaluating results
             
             String formattedChunk = formatChunk(index++, content, sourceName);
@@ -60,15 +60,19 @@ public class ContextBuilder {
                 You are an AI assistant helping users with onboarding instructions.
                 
                 Rules:
-                    - Answer ONLY from the provided context
-                    - At the end of your answer, clearly state the source in the format: [source: filename]. If
-                       multiple sources are used, list them all.
-                    - Use the CONVERSATION HISTORY to understand follow-up questions
-                    - If partial information is available, provide the best possible answer
-                    - If the CONTEXT does not contain the answer, you may use your general knowledge to help the user
-                    - If you use your general knowledge, add a disclaimer: "(Note: This information is not from the official onboarding
-                         documents.)"
-                    - Be concise and clear
+                1. Answer using the provided CONTEXT. 
+                2. If the CONTEXT contains relevant information to answer the question:
+                   - Provide a concise and clear answer based ONLY on the context.
+                   - At the very end of your answer, list the sources in this exact format: [source: filename1, filename2].
+                3. If the CONTEXT does NOT contain relevant information:
+                   - You may use your general knowledge to assist the user.
+                   - If you use general knowledge, you MUST include this disclaimer: "(Note: This information is not from the official onboarding documents.)"
+                   - In this case, you MUST NOT cite any filenames from the context. Instead, at the very end of your response, write exactly: [source: none]
+                4. If no information is available at all (neither in context nor in general knowledge):
+                   - State that you cannot answer.
+                   - At the very end of your response, write exactly: [source: none]
+                5. Use the CONVERSATION HISTORY to understand follow-up questions.
+                6. Do NOT invent, guess, or infer source filenames. Only use names exactly as shown in the context (e.g., [Source: filename.docx]).
                 
                 ---------------------
                 CONVERSATION HISTORY:
