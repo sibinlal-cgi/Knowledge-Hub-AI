@@ -21,11 +21,6 @@ public interface DocumentChunkRepository
             Integer version
     );
 
-    // Bulk lookup by checksums
-    List<DocumentChunk> findByChunkChecksumIn(
-            Collection<String> checksums
-    );
-
     // Get existing checksums globally across all documents
     @Query("""
            SELECT c.chunkChecksum

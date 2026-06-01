@@ -6,7 +6,7 @@ import com.marvin.onboarding.enums.ChunkingType;
 import com.marvin.onboarding.exception.CustomDocumentException;
 import com.marvin.onboarding.model.SourceDocument;
 import com.marvin.onboarding.rag.model.TextChunk;
-import com.marvin.onboarding.rag.service.ChunkPersistanceService;
+import com.marvin.onboarding.rag.service.ChunkPersistenceService;
 import com.marvin.onboarding.repository.DocumentMetadataRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,7 +22,7 @@ public class ChunkingService {
 
     private final ChunkingStrategyFactory chunkingStrategyFactory;
     private final DocumentMetadataRepository documentMetadataRepository;
-    private final ChunkPersistanceService chunkPersistanceService;
+    private final ChunkPersistenceService chunkPersistenceService;
 
     @Transactional(rollbackFor = Exception.class)
     public List<DocumentChunk> chunkDocument(SourceDocument document) {
@@ -31,7 +31,7 @@ public class ChunkingService {
         // Todo: Read chunking type from api request
         IChunkingStrategy strategy = chunkingStrategyFactory.getChunkingStrategy(ChunkingType.RECURSIVE);
         List<TextChunk> documentChunks = strategy.getChunks(document);
-        return chunkPersistanceService.saveChunks(document.documentId(), document.documentName(), documentChunks);
+        return chunkPersistenceService.saveChunks(document.documentId(), document.documentName(), documentChunks);
     }
 
     public List<String> chunkDocumentOld(SourceDocument sourceDocument) {
