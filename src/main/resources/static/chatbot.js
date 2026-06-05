@@ -116,33 +116,6 @@ function appendMessage(sender, text) {
     chatbox.scrollTop = chatbox.scrollHeight;
 }
 
-// -------------------- Mic Button --------------------
-const micBtn = document.getElementById("micBtn");
-micBtn.addEventListener("click", () => {
-    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-        alert("Your browser does not support speech recognition."); return;
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'en-US';
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-
-    micBtn.disabled = true;
-    micBtn.textContent = "🎙️ Listening...";
-    recognition.start();
-
-    recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript;
-        document.getElementById("userInput").value = transcript;
-        sendMessage();
-    };
-
-    recognition.onerror = () => { micBtn.disabled = false; micBtn.textContent = "🎤"; };
-    recognition.onend = () => { micBtn.disabled = false; micBtn.textContent = "🎤"; };
-});
-
 // -------------------- Onload --------------------
 window.onload = function () {
     appendMessage("bot", "👋 Hi there! I'm MARV1N's onboarding assistant. Ask me anything to get started.");

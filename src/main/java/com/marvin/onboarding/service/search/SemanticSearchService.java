@@ -1,5 +1,6 @@
 package com.marvin.onboarding.service.search;
 
+import com.marvin.onboarding.constants.Constants;
 import com.marvin.onboarding.entity.DocumentChunk;
 import com.marvin.onboarding.exception.CustomOnboardingException;
 import com.marvin.onboarding.model.ChunkEmbedding;
@@ -29,7 +30,7 @@ public class SemanticSearchService {
     private final VectorEmbeddingsRepository vectorEmbeddingsRepository;
     private final DocumentChunkRepository documentChunkRepository;
 
-    private static final int topK = 5;
+    private static final int topK = Constants.DEFAULT_TOP_K;
 
     public SemanticSearchResponse search(String query) {
 

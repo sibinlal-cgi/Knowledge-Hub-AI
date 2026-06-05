@@ -40,7 +40,7 @@ public class ChatServiceV2 {
             User user = userRepository.findByUsername(username)
                     .orElseThrow(() -> new CustomOnboardingException("User not found: " + username));
 
-            List<ChatMessage> chronologicalHistory = geChatHistory(user);
+            List<ChatMessage> chronologicalHistory = getChatHistory(user);
 
             // Perform Semantic Search
             SemanticSearchResponse searchResponse = semanticSearchService.search(question);
@@ -76,9 +76,9 @@ public class ChatServiceV2 {
     }
 
     @NotNull
-    private List<ChatMessage> geChatHistory(User user) {
+    private List<ChatMessage> getChatHistory(User user) {
         // Fetch Chat History (Top 6 = Last 3 user/assistant turns)
-        List<ChatMessage> history = chatMessageRepository.findTop10ByUserOrderByTimestampDesc(user);
+        List<ChatMessage> history = chatMessageRepository.findTop6ByUserOrderByTimestampDesc(user);
         List<ChatMessage> recentHistory = history.stream().limit(6).toList();
         // Reverse so oldest is first in the prompt
         List<ChatMessage> chronologicalHistory = new ArrayList<>(recentHistory);

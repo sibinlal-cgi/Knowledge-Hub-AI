@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: marvin-postgres
+    environment:
+      POSTGRES_DB: marvin_onboarding
+      POSTGRES_USER: marvin_user
+      POSTGRES_PASSWORD: password
+      TZ: Asia/Kolkata
+    ports:
+      - "5433:5432"
+    volumes:
+      - marvin_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  marvin_postgres_data:

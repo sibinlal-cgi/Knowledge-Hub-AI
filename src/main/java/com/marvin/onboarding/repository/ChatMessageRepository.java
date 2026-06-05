@@ -8,6 +8,6 @@ import java.util.List;
 
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
 
-    List<ChatMessage> findTop10ByUserOrderByTimestampDesc(User user);
+    List<ChatMessage> findTop6ByUserOrderByTimestampDesc(User user);
 
 }
