@@ -53,18 +53,26 @@ public class ContextBuilder {
 
         StringBuilder sb = new StringBuilder();
 
-        int start = Math.max(0, history.size() - 4);
+        int currentSize = 0;
 
-        for (int i = start; i < history.size(); i++) {
+        // Start from latest messages
+        for (int i = history.size() - 1; i >= 0; i--) {
 
             ChatMessage msg = history.get(i);
 
-            if ("user".equalsIgnoreCase(msg.getRole())) {
+            String formattedMessage =
+                    msg.getRole().toUpperCase() + ": "
+                            + msg.getMessage() + "\n";
 
-                sb.append("USER: ")
-                        .append(msg.getMessage())
-                        .append("\n");
+            // Stop if history becomes too large
+            if (currentSize + formattedMessage.length()
+                    > Constants.MAX_HISTORY_CHARS) {
+                break;
             }
+            // Insert at beginning to maintain order
+            sb.insert(0, formattedMessage);
+
+            currentSize += formattedMessage.length();
         }
 
         return sb.toString();

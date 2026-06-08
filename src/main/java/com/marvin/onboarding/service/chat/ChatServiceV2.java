@@ -42,8 +42,12 @@ public class ChatServiceV2 {
 
             List<ChatMessage> chronologicalHistory = getChatHistory(user);
 
+            // Build history-aware search query
+            String searchQuery = buildSearchQuery(question, chronologicalHistory);
+
             // Perform Semantic Search
-            SemanticSearchResponse searchResponse = semanticSearchService.search(question);
+            SemanticSearchResponse searchResponse = semanticSearchService.search(searchQuery);
+
             List<RetrievedChunk> chunks = searchResponse.getChunks();
             if (chunks == null || chunks.isEmpty()) {
                 return fallbackResponse();
@@ -94,5 +98,25 @@ public class ChatServiceV2 {
         if (question == null || question.isBlank()) {
             throw new IllegalArgumentException("Query cant be empty");
         }
+    }
+
+    private String buildSearchQuery(String question, List<ChatMessage> history) {
+
+        if (history == null || history.isEmpty()) {
+            return question;
+        }
+
+        // Pick latest user message from history
+        for (int i = history.size() - 1; i >= 0; i--) {
+
+            ChatMessage msg = history.get(i);
+
+            if ("user".equalsIgnoreCase(msg.getRole())) {
+
+                return msg.getMessage() + " " + question;
+            }
+        }
+
+        return question;
     }
 }
