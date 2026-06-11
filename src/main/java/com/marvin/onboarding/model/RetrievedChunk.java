@@ -14,4 +14,5 @@ public class RetrievedChunk {
     private String documentName;
     private String content;
     private double score;
+    private Double firstStageScore; // Preserved original Stage-1 retrieval score
 }

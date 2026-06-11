@@ -7,6 +7,7 @@ import com.marvin.onboarding.repository.ChatMessageRepository;
 import com.marvin.onboarding.repository.UserRepository;
 import com.marvin.onboarding.service.document.DocumentIngestionOrchestrator;
 import com.marvin.onboarding.service.chat.ResponseCacheService;
+import com.marvin.onboarding.service.search.RerankerBenchmarkService;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -29,17 +30,20 @@ public class AdminController {
     private final ResponseCacheService    responseCacheService;
     private final InMemoryVectorStore     vectorStore;
     private final DocumentIngestionOrchestrator ingestionService;
+    private final RerankerBenchmarkService benchmarkService;
 
     public AdminController(UserRepository userRepository,
                            ChatMessageRepository chatRepository,
                            ResponseCacheService responseCacheService,
                            InMemoryVectorStore vectorStore,
-                           DocumentIngestionOrchestrator ingestionService) {
+                           DocumentIngestionOrchestrator ingestionService,
+                           RerankerBenchmarkService benchmarkService) {
         this.userRepository    = userRepository;
         this.chatRepository    = chatRepository;
         this.responseCacheService = responseCacheService;
         this.vectorStore       = vectorStore;
         this.ingestionService  = ingestionService;
+        this.benchmarkService  = benchmarkService;
     }
 
     // ── Users & Chats ──────────────────────────────────────────────────────────
@@ -103,5 +107,12 @@ public class AdminController {
     public Map<String, String> cleanupExpired() {
         responseCacheService.clearExpiredEntries();
         return Map.of("status", "success", "message", "Expired entries removed");
+    }
+
+    // ── Benchmarking ───────────────────────────────────────────────────────────
+
+    @GetMapping("/rerank-benchmark")
+    public Map<String, Object> runRerankBenchmark(@RequestParam String query) {
+        return benchmarkService.runBenchmark(query);
     }
 }
