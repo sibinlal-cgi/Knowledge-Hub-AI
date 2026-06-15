@@ -2,11 +2,13 @@ package com.marvin.onboarding.service.search;
 
 import com.marvin.onboarding.constants.Constants;
 import com.marvin.onboarding.entity.DocumentChunk;
+import com.marvin.onboarding.enums.RerankingType;
 import com.marvin.onboarding.exception.CustomOnboardingException;
 import com.marvin.onboarding.model.ChunkEmbedding;
 import com.marvin.onboarding.model.RetrievedChunk;
 import com.marvin.onboarding.model.SemanticSearchResponse;
 import com.marvin.onboarding.rag.reranking.IRerankingService;
+import com.marvin.onboarding.rag.reranking.RerankingStrategyFactory;
 import com.marvin.onboarding.repository.DocumentChunkRepository;
 import com.marvin.onboarding.repository.VectorEmbeddingsRepository;
 import com.marvin.onboarding.util.VectorUtility;
@@ -31,7 +33,7 @@ public class SemanticSearchService {
     private final EmbeddingModel embeddingModel;
     private final VectorEmbeddingsRepository vectorEmbeddingsRepository;
     private final DocumentChunkRepository documentChunkRepository;
-    private final IRerankingService rerankingService;
+    private final RerankingStrategyFactory rerankingStrategyFactory;
 
     @Value("${marvin.search.stage1-top-k:30}")
     private int stage1TopK;
@@ -39,7 +41,15 @@ public class SemanticSearchService {
     @Value("${marvin.search.final-top-k:5}")
     private int finalTopK;
 
+    @Value("${marvin.reranking.type:local-hybrid}")
+    private String defaultRerankingType;
+
     public SemanticSearchResponse search(String query) {
+        RerankingType type = RerankingType.fromString(defaultRerankingType);
+        return search(query, type);
+    }
+
+    public SemanticSearchResponse search(String query, RerankingType rerankingType) {
 
         List<RetrievedChunk> results = new ArrayList<>();
         try {
@@ -78,7 +88,8 @@ public class SemanticSearchService {
                             .build());
                 }
 
-                // STAGE 2: Apply Local Hybrid BM25 Reranking
+                // STAGE 2: Apply selected Reranking Strategy
+                IRerankingService rerankingService = rerankingStrategyFactory.getRerankingStrategy(rerankingType);
                 List<RetrievedChunk> rerankedCandidates = rerankingService.rerank(query, candidates);
 
                 // STAGE 3: Truncate to final subset size
@@ -94,8 +105,8 @@ public class SemanticSearchService {
             throw new CustomOnboardingException("Unable to proceed with user chat: " + ex.getMessage(), ex);
         }
         
-        log.info("Semantic search completed for query: {}", query);
-        log.info("--- Reranked Chunks (Top {}) ---", results.size());
+        log.info("Semantic search completed for query: {} using reranking strategy: {}", query, rerankingType);
+        log.info("--- Final Retrieved Chunks (Top {}) ---", results.size());
         for (int i = 0; i < results.size(); i++) {
             RetrievedChunk rc = results.get(i);
             String snippet = rc.getContent().length() > 100 
