@@ -40,10 +40,14 @@ public class ChatServiceV2 {
             User user = userRepository.findByUsername(username)
                     .orElseThrow(() -> new CustomOnboardingException("User not found: " + username));
 
-            List<ChatMessage> chronologicalHistory = geChatHistory(user);
+            List<ChatMessage> chronologicalHistory = getChatHistory(user);
+
+            // Build history-aware search query
+            String searchQuery = buildSearchQuery(question, chronologicalHistory);
 
             // Perform Semantic Search
-            SemanticSearchResponse searchResponse = semanticSearchService.search(question);
+            SemanticSearchResponse searchResponse = semanticSearchService.search(searchQuery);
+
             List<RetrievedChunk> chunks = searchResponse.getChunks();
             if (chunks == null || chunks.isEmpty()) {
                 return fallbackResponse();
@@ -76,9 +80,9 @@ public class ChatServiceV2 {
     }
 
     @NotNull
-    private List<ChatMessage> geChatHistory(User user) {
+    private List<ChatMessage> getChatHistory(User user) {
         // Fetch Chat History (Top 6 = Last 3 user/assistant turns)
-        List<ChatMessage> history = chatMessageRepository.findTop10ByUserOrderByTimestampDesc(user);
+        List<ChatMessage> history = chatMessageRepository.findTop6ByUserOrderByTimestampDesc(user);
         List<ChatMessage> recentHistory = history.stream().limit(6).toList();
         // Reverse so oldest is first in the prompt
         List<ChatMessage> chronologicalHistory = new ArrayList<>(recentHistory);
@@ -94,5 +98,25 @@ public class ChatServiceV2 {
         if (question == null || question.isBlank()) {
             throw new IllegalArgumentException("Query cant be empty");
         }
+    }
+
+    private String buildSearchQuery(String question, List<ChatMessage> history) {
+
+        if (history == null || history.isEmpty()) {
+            return question;
+        }
+
+        // Pick latest user message from history
+        for (int i = history.size() - 1; i >= 0; i--) {
+
+            ChatMessage msg = history.get(i);
+
+            if ("user".equalsIgnoreCase(msg.getRole())) {
+
+                return msg.getMessage() + " " + question;
+            }
+        }
+
+        return question;
     }
 }

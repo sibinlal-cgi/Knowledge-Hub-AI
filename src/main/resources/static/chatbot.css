@@ -242,20 +242,6 @@ body {
 #sendBtn:hover  { background-color: #2563eb; }
 #sendBtn:active { transform: scale(0.98); }
 
-#micBtn {
-  padding: 0 12px;
-  font-size: 1.25rem;
-  background-color: #2563eb;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.1s ease;
-  height: 45px;
-}
-#micBtn:hover  { background-color: #3b82f6; }
-#micBtn:active { transform: scale(0.95); }
-
 #logoutBtn {
   align-self: flex-end;
   padding: 8px 14px;

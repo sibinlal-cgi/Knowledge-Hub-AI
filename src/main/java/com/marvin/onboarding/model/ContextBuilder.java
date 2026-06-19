@@ -37,7 +37,7 @@ public class ContextBuilder {
         String historyContext = buildHistory(request.getHistory());
         String finalPrompt = buildPrompt(request.getQuery(), contextBuilder.toString(), historyContext);
         log.info("Context built with {} characters", totalLength);
-        log.info("---Final prompt:---/n" + finalPrompt);
+        log.info("Final prompt size: {} chars", finalPrompt.length());
         log.info("-------------------------------------");
 
         return ContextResponse.builder()
@@ -46,47 +46,89 @@ public class ContextBuilder {
     }
 
     private String buildHistory(List<ChatMessage> history) {
-        if (history == null || history.isEmpty()) return "No prior conversation.";
-        StringBuilder sb = new StringBuilder();
-        for (ChatMessage msg : history) {
-            sb.append(msg.getRole().toUpperCase()).append(": ").append(msg.getMessage()).append("\n");
+
+        if (history == null || history.isEmpty()) {
+            return "No prior conversation.";
         }
+
+        StringBuilder sb = new StringBuilder();
+
+        int currentSize = 0;
+
+        // Start from latest messages
+        for (int i = history.size() - 1; i >= 0; i--) {
+
+            ChatMessage msg = history.get(i);
+
+            String formattedMessage =
+                    msg.getRole().toUpperCase() + ": "
+                            + msg.getMessage() + "\n";
+
+            // Stop if history becomes too large
+            if (currentSize + formattedMessage.length()
+                    > Constants.MAX_HISTORY_CHARS) {
+                break;
+            }
+            // Insert at beginning to maintain order
+            sb.insert(0, formattedMessage);
+
+            currentSize += formattedMessage.length();
+        }
+
         return sb.toString();
     }
 
     private String buildPrompt(String query, String context, String history) {
 
         return """
-                You are an AI assistant helping users with onboarding instructions.
-                
-                Rules:
-                1. Answer using the provided CONTEXT. 
-                2. If the CONTEXT contains relevant information to answer the question:
-                   - Provide a concise and clear answer based ONLY on the context.
-                   - At the very end of your answer, list the sources in this exact format: [source: filename1, filename2].
-                3. If the CONTEXT does NOT contain relevant information:
-                   - You may use your general knowledge to assist the user.
-                   - If you use general knowledge, you MUST include this disclaimer: "(Note: This information is not from the official onboarding documents.)"
-                   - In this case, you MUST NOT cite any filenames from the context. Instead, at the very end of your response, write exactly: [source: none]
-                4. If no information is available at all (neither in context nor in general knowledge):
-                   - State that you cannot answer.
-                   - At the very end of your response, write exactly: [source: none]
-                5. Use the CONVERSATION HISTORY to understand follow-up questions.
-                6. Do NOT invent, guess, or infer source filenames. Only use names exactly as shown in the context (e.g., [Source: filename.docx]).
-                
-                ---------------------
-                CONVERSATION HISTORY:
-                %s
-                ---------------------
-                CONTEXT:
-                %s
-                ---------------------
-                
-                QUESTION:
-                %s
-                
-                ANSWER:
-                """.formatted(history, context, query);
+    You are an AI onboarding assistant helping users with onboarding-related questions.
+
+    Rules:
+
+    1. Use the provided CONTEXT as the primary source of information.
+
+    2. If the CONTEXT contains relevant or partially relevant information:
+       - Answer clearly and naturally using the available context.
+       - You may combine information from multiple chunks.
+       - Do NOT say "I cannot answer" if useful information exists.
+
+    3. If the CONTEXT does not contain enough information:
+       - You may use general knowledge to help the user.
+       - In that case, include this note exactly:
+         (Note: This information is not from the official onboarding documents.)
+
+    4. If absolutely no relevant information is available:
+       - Say that you cannot answer the question.
+       - At the end write exactly:
+         [source: none]
+
+    5. Always respond in the same language as the latest QUESTION.
+       - English question → English answer
+       - German question → German answer
+
+    6. Only cite source filenames actually used in the answer.
+       - Format:
+         [source: filename1.docx, filename2.docx]
+
+    7. If no document sources were used, write exactly:
+       [source: none]
+
+    8. Use CONVERSATION HISTORY for follow-up questions and context understanding.
+
+    ---------------------
+    CONVERSATION HISTORY:
+    %s
+
+    ---------------------
+    CONTEXT:
+    %s
+
+    ---------------------
+    QUESTION:
+    %s
+
+    ANSWER:
+    """.formatted(history, context, query);
     }
 // - If no relevant info exists, say:
 //                         "I could not find relevant information in the provided documents."

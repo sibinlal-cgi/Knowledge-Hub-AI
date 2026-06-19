@@ -332,7 +332,7 @@ Is there anything specific you'd like me to help document before you contact the
         // =========================
 
         List<ChatMessage> history =
-                chatRepository.findTop10ByUserOrderByTimestampDesc(user);
+                chatRepository.findTop6ByUserOrderByTimestampDesc(user);
         Collections.reverse(history);
 
         StringBuilder historyText = new StringBuilder();
