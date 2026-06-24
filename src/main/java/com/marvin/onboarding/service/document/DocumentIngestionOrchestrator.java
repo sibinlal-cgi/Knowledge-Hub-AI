@@ -5,7 +5,6 @@ import com.marvin.onboarding.exception.CustomDocumentException;
 import com.marvin.onboarding.model.DocumentStatus;
 import com.marvin.onboarding.model.SourceDocument;
 import com.marvin.onboarding.rag.embedding.EmbeddingOrchestrator;
-import com.marvin.onboarding.rag.embedding.EmbeddingService;
 import com.marvin.onboarding.rag.chunking.ChunkingService;
 import com.marvin.onboarding.rag.model.VectorDocument;
 import com.marvin.onboarding.rag.model.VectorDocumentEntity;
@@ -64,7 +63,6 @@ public class DocumentIngestionOrchestrator {
 
     private final VectorDocumentRepository vectorRepository;
     private final ChunkingService chunkingService;
-    private final EmbeddingService embeddingService;
     private final InMemoryVectorStore vectorStore;
     private final DocumentUploadService documentUploadService;
     private final DocumentStatusService documentStatusService;
@@ -150,14 +148,6 @@ public class DocumentIngestionOrchestrator {
             log.error("Unable to proceed with document ingestion:" + ex.toString());
             if (documentId != null) documentStatusService.updateDocumentStatus(documentId, DocumentStatus.FAILED);
             throw new CustomDocumentException("Unable to proceed with document ingestion");
-        }
-    }
-
-    private List<Double> generateEmbedding(String text) {
-        try {
-            return embeddingService.embed(text);
-        } catch (IOException e) {
-            throw new IngestionException("Embedding generation failed: " + e.getMessage());
         }
     }
 
