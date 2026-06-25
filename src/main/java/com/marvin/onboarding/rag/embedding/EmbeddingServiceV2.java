@@ -1,5 +1,6 @@
 package com.marvin.onboarding.rag.embedding;
 
+import com.marvin.onboarding.config.EmbeddingProperties;
 import com.marvin.onboarding.entity.DocumentChunk;
 import com.marvin.onboarding.model.ChunkEmbedding;
 import com.marvin.onboarding.rag.model.TextChunk;
@@ -19,11 +20,12 @@ import java.util.UUID;
 @Slf4j
 public class EmbeddingServiceV2 {
 
+    private final EmbeddingProperties embeddingProperties;
     private final EmbeddingModel embeddingModel;
 
     public List<ChunkEmbedding> generateEmbeddings(List<DocumentChunk> chunks) {
 
-        int batchSize = 50;
+        int batchSize = embeddingProperties.getBatchSize();
         List<ChunkEmbedding> result = new ArrayList<>();
 
         for (int i = 0; i < chunks.size(); i += batchSize) {
@@ -39,14 +41,15 @@ public class EmbeddingServiceV2 {
 
             for (int j = 0; j < batch.size(); j++) {
                 DocumentChunk chunk = batch.get(j);
+                float[] vector = embeddings.get(j).vector();
                 result.add(new ChunkEmbedding(
                         UUID.randomUUID(),
                         chunk.getId(),
                         chunk.getDocumentId(),
-                        embeddings.get(j).vector(),
+                        vector,
                         1 // dummy score now : // TODO: find a way to fix it.
                 ));
-                log.info("-----embeddings length---" + embeddings.get(j).vector().length);
+                log.debug("Generated embedding for chunk {} with dimension: {}", chunk.getId(), vector.length);
             }
             log.info("Embedded batch {} to {}", i, i + batch.size());
         }
