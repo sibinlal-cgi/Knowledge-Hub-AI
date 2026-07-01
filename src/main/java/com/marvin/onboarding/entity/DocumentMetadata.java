@@ -1,0 +1,97 @@
+package com.marvin.onboarding.entity;
+
+import com.marvin.onboarding.model.DocumentStatus;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+/**
+ * Stores metadata for every uploaded document.
+ *
+ * One row per document upload.
+ * Version increments when same filename re-uploaded with different content.
+ * Duplicate uploads (same checksum) are rejected before this is created.
+ *
+ * Table: document_metadata
+ */
+@Entity
+@Table(name = "document_metadata", indexes = {
+        @Index(name = "idx_doc_document_id", columnList = "document_id", unique = true),
+        @Index(name = "idx_doc_checksum",    columnList = "checksum"),
+        @Index(name = "idx_doc_name",        columnList = "document_name")
+})
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class DocumentMetadata {
+
+    @Id
+    private UUID id;
+
+    /**
+     * UUID assigned on first upload of a filename.
+     * Stays the same across all versions of the same document.
+     * Links to document_chunks and vector_documents tables.
+     */
+    @Column(name = "document_id", nullable = false, unique = true, length = 36)
+    private UUID documentId;
+
+    /**
+     * Original filename of the uploaded document.
+     * Named "documentName" to match your lead's entity spec.
+     */
+    @Column(name = "document_name", nullable = false)
+    private String documentName;
+
+    /**
+     * Version number. Starts at 1.
+     * Increments each time same filename is re-uploaded with different content.
+     */
+    @Column(nullable = false)
+    private Integer version;
+
+    /**
+     * SHA-256 hex of the raw file bytes.
+     * Used to detect duplicate uploads.
+     * Two files with same checksum are identical — reject the second.
+     */
+    @Column(nullable = false, length = 64)
+    private String checksum;
+
+    @Column(nullable = false)
+    private Long fileSize;
+
+    /**
+     * PROCESSING → being chunked/embedded right now
+     * READY      → fully ingested, available in chatbot
+     * FAILED     → ingestion failed, check logs
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private DocumentStatus status;
+
+    @Column(nullable = false)
+    private LocalDateTime uploadedAt;
+
+    @Column
+    private LocalDateTime completedAt;
+
+    public DocumentMetadata(UUID documentId, String documentName,
+                            String checksum, Integer version, Long fileSize, UUID id) {
+
+        this.documentId   = documentId;
+        this.id = id;
+        this.documentName = documentName;
+        this.checksum     = checksum;
+        this.version      = version;
+        this.fileSize     = fileSize;
+        this.status       = DocumentStatus.PROCESSING;
+        this.uploadedAt   = LocalDateTime.now();
+    }
+}

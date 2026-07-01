@@ -1,7 +1,7 @@
 # Read Me First
 The following was discovered as part of building this project:
 
-* The original package name 'com.marvin.onboarding-backend' is invalid and this project uses 'com.marvin.onboarding_backend' instead.
+* The original package name 'com.marvin.onboarding-backend' is invalid and this project uses 'com.marvin.onboarding' instead.
 
 # Getting Started
 
