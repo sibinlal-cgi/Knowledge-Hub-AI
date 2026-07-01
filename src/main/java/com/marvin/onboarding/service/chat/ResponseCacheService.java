@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * → Jaro-Winkler: 90% similar (one letter different) → WRONG CACHE HIT
  *
  * THE FIX (Semantic similarity):
- * We store the embedding (3072 numbers) of each cached question.
+ * We store the embedding (1536 numbers) of each cached question.
  * To find a cache hit, we compare the new question's embedding
  * against cached question embeddings using cosine similarity.
  * Same MEANING = similar numbers = cache hit

@@ -2,26 +2,28 @@ package com.marvin.onboarding.config;
 
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.googleai.GoogleAiEmbeddingModel;
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 @ConditionalOnProperty(name = "embeddings.provider", havingValue = "gemini")
+@RequiredArgsConstructor
 public class GeminiEmbeddingConfig {
 
-    @Value("${gemini.api.key}")
-    private String apiKey;
-
-    @Value("${gemini.embedding.model}")
-    private String embeddingModel;
+    private final EmbeddingProperties embeddingProperties;
 
     @Bean
     public EmbeddingModel embeddingModel() {
-        return GoogleAiEmbeddingModel.builder()
-                .apiKey(apiKey)
-                .modelName(embeddingModel)
-                .build();
+        var builder = GoogleAiEmbeddingModel.builder()
+                .apiKey(embeddingProperties.getApiKey())
+                .modelName(embeddingProperties.getModel());
+
+        if (embeddingProperties.getDimensions() != null) {
+            builder.outputDimensionality(embeddingProperties.getDimensions());
+        }
+
+        return builder.build();
     }
 }
