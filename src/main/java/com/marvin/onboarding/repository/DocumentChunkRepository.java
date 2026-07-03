@@ -54,4 +54,7 @@ public interface DocumentChunkRepository
             UUID documentId,
             Integer version
     );
+
+    // Delete chunks for a document
+    void deleteByDocumentId(UUID documentId);
 }

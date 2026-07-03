@@ -55,6 +55,36 @@ public class FileParserUtil {
         }
     }
 
+    /**
+     * Extract plain text from any supported file type via an InputStream.
+     *
+     * @param inputStream the source file stream
+     * @param filename the original filename
+     * @return extracted plain text
+     * @throws IOException if extraction fails
+     */
+    public String extractText(InputStream inputStream, String filename) throws IOException {
+        if (filename == null || filename.isBlank()) {
+            throw new IllegalArgumentException("Filename is missing");
+        }
+
+        String lower = filename.toLowerCase();
+
+        if (lower.endsWith(".docx")) {
+            return extractDocx(inputStream);
+        } else if (lower.endsWith(".pdf")) {
+            byte[] bytes = inputStream.readAllBytes();
+            return extractPdf(bytes);
+        } else if (lower.endsWith(".txt") || lower.endsWith(".md")) {
+            byte[] bytes = inputStream.readAllBytes();
+            return extractText(bytes);
+        } else {
+            throw new IllegalArgumentException(
+                    "Unsupported file type: " + filename +
+                            ". Supported: .docx, .pdf, .txt, .md");
+        }
+    }
+
     // ── Private extractors ────────────────────────────────────────────────────
 
     /**
