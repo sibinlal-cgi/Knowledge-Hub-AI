@@ -25,6 +25,9 @@ public interface VectorDocumentRepository
     // Delete embeddings for a document version (on re-ingest)
     void deleteByDocumentIdAndVersion(String documentId, Integer version);
 
+    // Delete embeddings for a document
+    void deleteByDocumentId(String documentId);
+
     /**
      * Load ALL latest-version embeddings from DB.
      * Called on startup to populate InMemoryVectorStore.

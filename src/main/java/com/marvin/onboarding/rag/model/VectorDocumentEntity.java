@@ -45,7 +45,7 @@ public class VectorDocumentEntity {
     @Column(columnDefinition = "TEXT", nullable = false)
     private String embeddingJson;
 
-    @Column(nullable = false, length = 32)
+    @Column(nullable = false, length = 64)
     private String contentHash;
 
     @Column(nullable = false)
