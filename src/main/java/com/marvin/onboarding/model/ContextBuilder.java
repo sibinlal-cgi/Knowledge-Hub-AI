@@ -5,8 +5,14 @@ import com.marvin.onboarding.entity.ChatMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Enterprise service acting as the single source of truth for context gathering and prompt building.
+ * Automatically filters chunk records by score threshold, overlap configurations, and context window limits,
+ * returning both the prompt string and the list of chunks that actually contributed to the context.
+ */
 @Component
 @Slf4j
 public class ContextBuilder {
@@ -16,6 +22,7 @@ public class ContextBuilder {
         validate(request);
 
         StringBuilder contextBuilder = new StringBuilder();
+        List<RetrievedChunk> acceptedChunks = new ArrayList<>();
         int totalLength = 0;
         int index = 1;
 
@@ -23,25 +30,27 @@ public class ContextBuilder {
             String content = chunk.getContent();
             String sourceName = chunk.getDocumentName();
             
-            // This will ignore results when the score is less than 0.5
-            if(chunk.getScore() < 0.5) continue; // TODO: check this later by evaluating results
+            // Single source of truth: filter results where score is less than 0.5
+            if (chunk.getScore() < 0.5) continue; 
             
             String formattedChunk = formatChunk(index++, content, sourceName);
             if (totalLength + formattedChunk.length() > Constants.MAX_CONTEXT_CHARS) {
-                break; // to avoid token exploitation
+                break; // stop to avoid token exploitation
             }
             contextBuilder.append(formattedChunk);
+            acceptedChunks.add(chunk);
             totalLength = totalLength + formattedChunk.length();
         }
 
         String historyContext = buildHistory(request.getHistory());
         String finalPrompt = buildPrompt(request.getQuery(), contextBuilder.toString(), historyContext);
-        log.info("Context built with {} characters", totalLength);
+        log.info("Context built with {} characters. Selected {} chunks.", totalLength, acceptedChunks.size());
         log.info("Final prompt size: {} chars", finalPrompt.length());
         log.info("-------------------------------------");
 
         return ContextResponse.builder()
                 .prompt(finalPrompt)
+                .acceptedChunks(acceptedChunks)
                 .build();
     }
 
@@ -130,9 +139,6 @@ public class ContextBuilder {
     ANSWER:
     """.formatted(history, context, query);
     }
-// - If no relevant info exists, say:
-//                         "I could not find relevant information in the provided documents."
-
 
     private String formatChunk(int index, String content, String sourceName) {
         return "\n--- Chunk " + index + " [Source: " + sourceName + "] ---\n" + content + "\n";

@@ -49,7 +49,7 @@ function sendMessage() {
     if (!message) return;
 
     hideLeftPanel();
-    appendMessage("user", message);
+    appendMessage("user", { answer: message });
     input.value = "";
 
     fetch("/chat/v2", {
@@ -60,9 +60,17 @@ function sendMessage() {
             message: message
         })
     })
-    .then(res => res.text())
-    .then(response => simulateTyping(() => appendMessage("bot", response)))
-    .catch(error => appendMessage("bot", "Sorry, I encountered an error. Please try again."));
+    .then(res => {
+        if (!res.ok) {
+            throw new Error("HTTP error " + res.status);
+        }
+        return res.json();
+    })
+    .then(responseObj => simulateTyping(() => appendMessage("bot", responseObj)))
+    .catch(error => {
+        console.error("Chat API error: ", error);
+        appendMessage("bot", { answer: "Sorry, I encountered an error retrieving the response. Please try again." });
+    });
 }
 
 // -------------------- Append Message --------------------
@@ -70,7 +78,14 @@ function getFormattedTime() {
     return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
-function appendMessage(sender, text) {
+/**
+ * Appends a message bubble to the chat screen.
+ * Supports legacy formats (String) and modernized Visual RAG responses (Structured JSON).
+ *
+ * @param {string} sender "bot" or "user"
+ * @param {object|string} data structured chat response object or legacy plain text string
+ */
+function appendMessage(sender, data) {
     const chatbox = document.getElementById("chatbox");
 
     // Outer wrapper
@@ -81,9 +96,19 @@ function appendMessage(sender, text) {
     const avatar = document.createElement("div");
     avatar.className = "avatar";
 
-    // Bubble wrapper (text + timestamp stacked vertically)
+    // Bubble wrapper (text + timestamp + attachments stacked vertically)
     const bubbleWrapper = document.createElement("div");
     bubbleWrapper.className = "bubble-wrapper";
+
+    // Normalize data structure for backward compatibility
+    let text = "";
+    let attachments = [];
+    if (typeof data === "string") {
+        text = data;
+    } else if (data && typeof data === "object") {
+        text = data.answer || "";
+        attachments = data.attachments || [];
+    }
 
     // Text bubble
     const textDiv = document.createElement("div");
@@ -93,27 +118,120 @@ function appendMessage(sender, text) {
     } else {
         textDiv.innerHTML = text.replace(/\n/g, "<br>");
     }
+    bubbleWrapper.appendChild(textDiv);
+
+    // Dynamic Attachment Rendering (Visual RAG)
+    if (sender === "bot" && attachments && attachments.length > 0) {
+        const attachmentsWrapper = document.createElement("div");
+        attachmentsWrapper.className = "attachments-wrapper";
+
+        attachments.forEach(attachment => {
+            if (attachment.type === "IMAGE") {
+                const attachContainer = document.createElement("div");
+                attachContainer.className = "attachment-container";
+
+                // Attachment Image
+                const imgElement = document.createElement("img");
+                imgElement.src = attachment.url;
+                imgElement.alt = attachment.title || "Embedded Document Diagram";
+                imgElement.className = "attachment-image";
+                imgElement.onload = () => {
+                    chatbox.scrollTop = chatbox.scrollHeight; // Auto-scroll once lazy-loaded image renders
+                };
+                imgElement.onerror = () => {
+                    imgElement.style.display = "none"; // Hide silently if file missing or unauthorized
+                    const errorMsg = document.createElement("span");
+                    errorMsg.style.fontSize = "0.75rem";
+                    errorMsg.style.color = "#ef4444";
+                    errorMsg.style.padding = "4px";
+                    errorMsg.textContent = "⚠️ Failed to load illustration asset";
+                    attachContainer.appendChild(errorMsg);
+                };
+
+                // Click-to-Expand handler (Lightbox)
+                imgElement.addEventListener("click", () => {
+                    openLightbox(attachment.url, attachment.title, attachment.sourceDocument, attachment.pageNumber);
+                });
+
+                // Metadata Details Wrapper
+                const metaDiv = document.createElement("div");
+                metaDiv.className = "attachment-meta";
+
+                const titleSpan = document.createElement("span");
+                titleSpan.className = "attachment-title";
+                titleSpan.textContent = attachment.title || "Illustration";
+
+                const sourceSpan = document.createElement("span");
+                sourceSpan.className = "attachment-source";
+                const pageLabel = attachment.pageNumber > 0 ? `Page ${attachment.pageNumber}` : "Inline Element";
+                sourceSpan.textContent = `Source: ${attachment.sourceDocument || "Document"} (${pageLabel})`;
+
+                metaDiv.appendChild(titleSpan);
+                metaDiv.appendChild(sourceSpan);
+
+                attachContainer.appendChild(imgElement);
+                attachContainer.appendChild(metaDiv);
+                attachmentsWrapper.appendChild(attachContainer);
+            }
+        });
+
+        bubbleWrapper.appendChild(attachmentsWrapper);
+    }
 
     // Timestamp
     const timestamp = document.createElement("div");
     timestamp.className = "timestamp";
     timestamp.textContent = getFormattedTime();
-
-    bubbleWrapper.appendChild(textDiv);
     bubbleWrapper.appendChild(timestamp);
 
     if (sender === "bot") {
-        // Avatar LEFT, bubble RIGHT
         messageDiv.appendChild(avatar);
         messageDiv.appendChild(bubbleWrapper);
     } else {
-        // Bubble LEFT of avatar (avatar on far right)
         messageDiv.appendChild(bubbleWrapper);
         messageDiv.appendChild(avatar);
     }
 
     chatbox.appendChild(messageDiv);
     chatbox.scrollTop = chatbox.scrollHeight;
+}
+
+/**
+ * Dynamically creates and injects a fully responsive lightbox overlay
+ * onto the DOM body to inspect high-resolution images.
+ */
+function openLightbox(url, title, sourceDocument, pageNumber) {
+    const modal = document.createElement("div");
+    modal.className = "lightbox-modal";
+
+    const closeBtn = document.createElement("span");
+    closeBtn.className = "lightbox-close";
+    closeBtn.innerHTML = "&times;";
+
+    const img = document.createElement("img");
+    img.src = url;
+    img.className = "lightbox-content";
+
+    const caption = document.createElement("div");
+    caption.className = "lightbox-caption";
+    const pageLabel = pageNumber > 0 ? `Page ${pageNumber}` : "Inline Element";
+    caption.textContent = `${title || "Illustration"} | Source: ${sourceDocument || "Onboarding Document"} (${pageLabel})`;
+
+    modal.appendChild(closeBtn);
+    modal.appendChild(img);
+    modal.appendChild(caption);
+    document.body.appendChild(modal);
+
+    // Dismissal handlers
+    const closeModal = () => modal.remove();
+    modal.addEventListener("click", closeModal);
+    closeBtn.addEventListener("click", closeModal);
+    document.addEventListener("keydown", function escapeHandler(e) {
+        if (e.key === "Escape") {
+            closeModal();
+            document.removeEventListener("keydown", escapeHandler);
+        }
+    });
 }
 
 // -------------------- Onload --------------------

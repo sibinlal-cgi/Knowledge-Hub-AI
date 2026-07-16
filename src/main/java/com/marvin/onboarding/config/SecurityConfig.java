@@ -56,6 +56,9 @@ public class SecurityConfig {
                         // ── Public — chat ───────────────────────────────────────────
                         .requestMatchers("/chat/**").permitAll()
 
+                        // ── Public — secure visual RAG image streaming ──────────────
+                        .requestMatchers("/api/images/**").permitAll()
+
                         // ── ADMIN only — admin panel ────────────────────────────────
                         .requestMatchers("/admin/**").hasAuthority("ADMIN")
 

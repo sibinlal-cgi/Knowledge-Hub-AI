@@ -177,6 +177,114 @@ body {
 .message .text pre  { background-color: rgba(0,0,0,0.4); padding: 12px; border-radius: 6px; overflow-x: auto; margin: 10px 0; border-left: 4px solid #3b82f6; }
 .message .text blockquote { border-left: 4px solid #3b82f6; padding-left: 16px; margin: 10px 0; color: #cbd5e1; font-style: italic; background-color: rgba(59,130,246,0.05); border-radius: 4px; }
 
+/* ---------------- ATTACHMENTS (VISUAL RAG) ---------------- */
+
+.attachments-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+  width: 100%;
+}
+
+.attachment-container {
+  display: flex;
+  flex-direction: column;
+  background-color: rgba(255,255,255,0.03);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  max-width: 100%;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.attachment-image {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  cursor: zoom-in;
+  transition: transform 0.2s ease, filter 0.2s ease;
+  object-fit: contain;
+}
+
+.attachment-image:hover {
+  filter: brightness(1.05);
+}
+
+.attachment-meta {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.attachment-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.attachment-source {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* ---------------- LIGHTBOX PREVIEW MODAL ---------------- */
+
+.lightbox-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(15, 23, 42, 0.95);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  cursor: zoom-out;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.lightbox-content {
+  max-width: 90%;
+  max-height: 85%;
+  border-radius: 8px;
+  box-shadow: 0 12px 36px rgba(0,0,0,0.5);
+  cursor: default;
+  object-fit: contain;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 20px;
+  right: 25px;
+  color: #94a3b8;
+  font-size: 2.5rem;
+  font-weight: 300;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.lightbox-close:hover {
+  color: #f8fafc;
+}
+
+.lightbox-caption {
+  position: absolute;
+  bottom: 30px;
+  color: #cbd5e1;
+  font-size: 0.95rem;
+  text-align: center;
+  width: 100%;
+  padding: 0 20px;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 /* TIMESTAMP */
 .timestamp {
   font-size: 0.72rem;

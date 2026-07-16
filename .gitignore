@@ -132,3 +132,4 @@ coverage.xml
 # To remove tracked files after updating .gitignore:
 #   git rm -r --cached <path>
 #   git commit -m "Remove ignored files"
+uploads/
