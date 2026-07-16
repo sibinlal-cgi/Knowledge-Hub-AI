@@ -33,7 +33,10 @@ public class ContextBuilder {
             // Single source of truth: filter results where score is less than 0.5
             if (chunk.getScore() < 0.5) continue; 
             
-            String formattedChunk = formatChunk(index++, content, sourceName);
+            // Strip any [IMG_LOC_ID:uuid] markers from the text content before sending to LLM
+            String cleanContent = content != null ? content.replaceAll("\\[IMG_LOC_ID:[a-fA-F0-9\\-]{36}\\]", "").trim() : "";
+            
+            String formattedChunk = formatChunk(index++, cleanContent, sourceName);
             if (totalLength + formattedChunk.length() > Constants.MAX_CONTEXT_CHARS) {
                 break; // stop to avoid token exploitation
             }

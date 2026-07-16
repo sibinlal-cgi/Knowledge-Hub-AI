@@ -76,10 +76,10 @@ public class ImageExtractionParserService {
                                     byte[] imageBytes = convertToBytes(bufferedImage, "png");
                                     UUID imageId = UUID.randomUUID();
 
-                                    // Append a clean, transient coordinate marker to the text flow
-                                    textBuilder.append("\n\n[IMG_LOC_ID:")
+                                    // Append a clean, transient coordinate marker inline to the text flow
+                                    textBuilder.append(" [IMG_LOC_ID:")
                                             .append(imageId.toString())
-                                            .append("]\n\n");
+                                            .append("] ");
 
                                     images.add(new ExtractedImage(
                                             imageId,
@@ -122,10 +122,10 @@ public class ImageExtractionParserService {
                                 String mimeType = getMimeTypeFromExtension(ext);
                                 UUID imageId = UUID.randomUUID();
 
-                                // Append a clean, transient coordinate marker to the text flow
-                                textBuilder.append("\n\n[IMG_LOC_ID:")
+                                // Append a clean, transient coordinate marker inline to the text flow
+                                textBuilder.append(" [IMG_LOC_ID:")
                                         .append(imageId.toString())
-                                        .append("]\n\n");
+                                        .append("] ");
 
                                 images.add(new ExtractedImage(
                                         imageId,
