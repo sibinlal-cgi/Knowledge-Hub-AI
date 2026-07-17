@@ -1,6 +1,8 @@
 package com.marvin.onboarding.service.chat;
 
 import com.marvin.onboarding.entity.ChatMessage;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import com.marvin.onboarding.entity.User;
 import com.marvin.onboarding.entity.DocumentImage;
 import com.marvin.onboarding.exception.CustomOnboardingException;
@@ -119,60 +121,53 @@ public class ChatServiceV2 {
             List<AttachmentDto> attachments = new ArrayList<>();
             List<String> sources = new ArrayList<>();
 
-            // ── Clean Precision Enhancement ───────────────────────────────────────────
-            // If the user's question does not reference illustrations, diagrams, or images,
-            // we skip attachment lookups to ensure unrelated images are never returned.
-            String normalizedQuery = question.toLowerCase();
-            boolean userRequestedVisual = normalizedQuery.contains("diagram") || 
-                                          normalizedQuery.contains("architecture") || 
-                                          normalizedQuery.contains("screenshot") || 
-                                          normalizedQuery.contains("flowchart") || 
-                                          normalizedQuery.contains("image") || 
-                                          normalizedQuery.contains("illustration") || 
-                                          normalizedQuery.contains("workflow") || 
-                                          normalizedQuery.contains("show") || 
-                                          normalizedQuery.contains("view");
+            // ── Deterministic, Context-Driven Attachment Resolution ───────────────────
+            // Extract the authentic image UUIDs directly from the accepted chunks' text,
+            // bypassing fragile query keyword matching and database join queries entirely.
+            List<UUID> imageIds = new ArrayList<>();
+            Pattern markerPattern = Pattern.compile("\\[IMG_LOC_ID:([a-fA-F0-9\\-]{36})\\]");
 
-            if (userRequestedVisual) {
-                List<UUID> acceptedChunkIds = acceptedChunks.stream()
-                        .map(RetrievedChunk::getChunkId)
-                        .filter(Objects::nonNull)
-                        .collect(Collectors.toList());
-
-                log.info("DEBUG-TRACE: Resolving attachments from chunk IDs: {}", acceptedChunkIds);
-
-                if (!acceptedChunkIds.isEmpty()) {
-                    List<UUID> imageIds = documentChunkImageRepository.findImageIdsByChunkIds(acceptedChunkIds);
-                    log.info("DEBUG-TRACE: DocumentChunkImage rows returned from repo: count = {}, mapped image IDs = {}", 
-                            imageIds.size(), imageIds);
-
-                    if (!imageIds.isEmpty()) {
-                        List<DocumentImage> matchedImages = documentImageRepository.findAllById(imageIds);
-                        log.info("DEBUG-TRACE: DocumentImage metadata records loaded: count = {}", matchedImages.size());
-
-                        Set<UUID> uniqueImageIds = new LinkedHashSet<>(imageIds);
-                        Map<UUID, DocumentImage> imageMap = matchedImages.stream()
-                                .collect(Collectors.toMap(DocumentImage::getId, img -> img));
-
-                        for (UUID imgId : uniqueImageIds) {
-                            DocumentImage img = imageMap.get(imgId);
-                            if (img != null) {
-                                log.info("DEBUG-TRACE: Mapping image ID {} | Associated Chunk ID: Match found", imgId);
-                                attachments.add(AttachmentDto.builder()
-                                        .id(img.getId())
-                                        .type("IMAGE")
-                                        .title(img.getDocumentName() + " - Page " + (img.getPageNumber() > 0 ? img.getPageNumber() : "Inline"))
-                                        .url("/api/images/" + img.getId())
-                                        .mimeType(img.getMimeType())
-                                        .sourceDocument(img.getDocumentName())
-                                        .pageNumber(img.getPageNumber())
-                                        .build());
+            for (RetrievedChunk chunk : acceptedChunks) {
+                if (chunk.getContent() != null) {
+                    Matcher matcher = markerPattern.matcher(chunk.getContent());
+                    while (matcher.find()) {
+                        try {
+                            UUID imgId = UUID.fromString(matcher.group(1));
+                            if (!imageIds.contains(imgId)) {
+                                imageIds.add(imgId);
                             }
+                        } catch (IllegalArgumentException e) {
+                            // ignore invalid UUID formats
                         }
                     }
                 }
-            } else {
-                log.info("Conversational query does not request visual assets. Skipping attachment lookup.");
+            }
+
+            log.info("DEBUG-TRACE: Extracted image IDs from accepted chunks: count = {}, IDs = {}", 
+                    imageIds.size(), imageIds);
+
+            if (!imageIds.isEmpty()) {
+                List<DocumentImage> matchedImages = documentImageRepository.findAllById(imageIds);
+                log.info("DEBUG-TRACE: DocumentImage metadata records loaded: count = {}", matchedImages.size());
+
+                Map<UUID, DocumentImage> imageMap = matchedImages.stream()
+                        .collect(Collectors.toMap(DocumentImage::getId, img -> img));
+
+                for (UUID imgId : imageIds) {
+                    DocumentImage img = imageMap.get(imgId);
+                    if (img != null) {
+                        log.info("DEBUG-TRACE: Mapping image ID {} | Match found", imgId);
+                        attachments.add(AttachmentDto.builder()
+                                .id(img.getId())
+                                .type("IMAGE")
+                                .title(img.getDocumentName() + " - Page " + (img.getPageNumber() > 0 ? img.getPageNumber() : "Inline"))
+                                .url("/api/images/" + img.getId())
+                                .mimeType(img.getMimeType())
+                                .sourceDocument(img.getDocumentName())
+                                .pageNumber(img.getPageNumber())
+                                .build());
+                    }
+                }
             }
 
             sources = acceptedChunks.stream()

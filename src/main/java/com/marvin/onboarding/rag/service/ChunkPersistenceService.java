@@ -118,10 +118,10 @@ public class ChunkPersistenceService {
                 }
             }
 
-            // Strip the coordinate markers completely out of the chunk text
-            String cleanText = MARKER_PATTERN.matcher(rawText).replaceAll("");
+            // Preserve the coordinate markers completely in the stored chunk text to act as the inline binder
+            String cleanText = rawText;
             
-            // Collapse redundant consecutive newlines caused by stripping markers
+            // Collapse redundant consecutive newlines
             cleanText = cleanText.replaceAll("\\n{3,}", "\n\n").trim();
 
             if (cleanText.isEmpty()) {
