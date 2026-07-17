@@ -69,7 +69,7 @@ public class DocumentIngestionController {
             IngestionResult result = ingestionService.ingest(file);
             return ResponseEntity.ok(result);
 
-        } catch (IngestionException e) {
+        } catch (IngestionException e) {    
             // Validation failure → 400 Bad Request
             return ResponseEntity.badRequest()
                     .body(Map.of("error", e.getMessage()));
