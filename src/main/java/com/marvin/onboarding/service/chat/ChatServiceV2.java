@@ -1,16 +1,11 @@
 package com.marvin.onboarding.service.chat;
 
 import com.marvin.onboarding.entity.ChatMessage;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import com.marvin.onboarding.entity.User;
-import com.marvin.onboarding.entity.DocumentImage;
 import com.marvin.onboarding.exception.CustomOnboardingException;
 import com.marvin.onboarding.model.*;
 import com.marvin.onboarding.repository.ChatMessageRepository;
 import com.marvin.onboarding.repository.UserRepository;
-import com.marvin.onboarding.repository.DocumentImageRepository;
-import com.marvin.onboarding.repository.DocumentChunkImageRepository;
 import com.marvin.onboarding.service.llm.ILlmService;
 import com.marvin.onboarding.service.llm.LlmRequest;
 import com.marvin.onboarding.service.llm.LlmResponse;
@@ -22,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -34,8 +28,7 @@ public class ChatServiceV2 {
     private final ILlmService llmService;
     private final ChatMessageRepository chatMessageRepository;
     private final UserRepository userRepository;
-    private final DocumentImageRepository documentImageRepository;
-    private final DocumentChunkImageRepository documentChunkImageRepository;
+    private final ChatAttachmentResolverService chatAttachmentResolverService;
 
     private static final Set<String> GREETINGS = Set.of(
             "hi", "hello", "hey", "good morning", "good afternoon", "greetings", "hi there", "hello there"
@@ -117,106 +110,8 @@ public class ChatServiceV2 {
             chatMessageRepository.save(new ChatMessage(user, "user", question));
             chatMessageRepository.save(new ChatMessage(user, "assistant", answer));
 
-            // Attachment Resolution Trace
-            List<AttachmentDto> attachments = new ArrayList<>();
-            List<String> sources = new ArrayList<>();
-
-            // Extract cited sources from LLM's answer to align images and citations
-            Set<String> citedSources = new HashSet<>();
-            Pattern sourcePattern = Pattern.compile("\\[source:\\s*(.*?)\\]", Pattern.CASE_INSENSITIVE);
-            Matcher sourceMatcher = sourcePattern.matcher(answer);
-            while (sourceMatcher.find()) {
-                String sourcesList = sourceMatcher.group(1);
-                if (sourcesList != null && !sourcesList.trim().equalsIgnoreCase("none")) {
-                    String[] parts = sourcesList.split(",");
-                    for (String part : parts) {
-                        String trimmed = part.trim().toLowerCase();
-                        if (!trimmed.isEmpty()) {
-                            citedSources.add(trimmed);
-                        }
-                    }
-                }
-            }
-            boolean hasCitations = !citedSources.isEmpty();
-            boolean hasSourceTag = answer.toLowerCase().contains("[source:");
-            log.info("DEBUG-TRACE: Parsed cited sources from LLM answer: hasCitations={}, citedSources={}", hasCitations, citedSources);
-
-            // ── Deterministic, Context-Driven Attachment Resolution ───────────────────
-            // Extract the authentic image UUIDs directly from the accepted chunks' text,
-            // bypassing fragile query keyword matching and database join queries entirely.
-            List<UUID> imageIds = new ArrayList<>();
-            Pattern markerPattern = Pattern.compile("\\[IMG_LOC_ID:([a-fA-F0-9\\-]{36})\\]");
-
-            for (RetrievedChunk chunk : acceptedChunks) {
-                // If LLM cited specific sources, only extract images from those cited sources.
-                // If LLM explicitly cited [source: none], do not attach any images.
-                // If LLM completely failed to output a [source: ...] tag, fallback to all accepted chunks.
-                if (hasCitations) {
-                    if (!isSourceCited(chunk.getDocumentName(), citedSources)) {
-                        continue;
-                    }
-                } else if (hasSourceTag) {
-                    continue; // Explicit [source: none] -> skip attaching images
-                }
-
-                if (chunk.getContent() != null) {
-                    Matcher matcher = markerPattern.matcher(chunk.getContent());
-                    while (matcher.find()) {
-                        try {
-                            UUID imgId = UUID.fromString(matcher.group(1));
-                            if (!imageIds.contains(imgId)) {
-                                imageIds.add(imgId);
-                            }
-                        } catch (IllegalArgumentException e) {
-                            // ignore invalid UUID formats
-                        }
-                    }
-                }
-            }
-
-            log.info("DEBUG-TRACE: Extracted image IDs from accepted chunks: count = {}, IDs = {}", 
-                    imageIds.size(), imageIds);
-
-            if (!imageIds.isEmpty()) {
-                List<DocumentImage> matchedImages = documentImageRepository.findAllById(imageIds);
-                log.info("DEBUG-TRACE: DocumentImage metadata records loaded: count = {}", matchedImages.size());
-
-                Map<UUID, DocumentImage> imageMap = matchedImages.stream()
-                        .collect(Collectors.toMap(DocumentImage::getId, img -> img));
-
-                for (UUID imgId : imageIds) {
-                    DocumentImage img = imageMap.get(imgId);
-                    if (img != null) {
-                        log.info("DEBUG-TRACE: Mapping image ID {} | Match found", imgId);
-                        attachments.add(AttachmentDto.builder()
-                                .id(img.getId())
-                                .type("IMAGE")
-                                .title(img.getDocumentName() + " - Page " + (img.getPageNumber() > 0 ? img.getPageNumber() : "Inline"))
-                                .url("/api/images/" + img.getId())
-                                .mimeType(img.getMimeType())
-                                .sourceDocument(img.getDocumentName())
-                                .pageNumber(img.getPageNumber())
-                                .build());
-                    }
-                }
-            }
-
-            if (hasCitations) {
-                sources = acceptedChunks.stream()
-                        .map(RetrievedChunk::getDocumentName)
-                        .filter(Objects::nonNull)
-                        .filter(docName -> isSourceCited(docName, citedSources))
-                        .distinct()
-                        .collect(Collectors.toList());
-            } else if (hasSourceTag) {
-                sources = Collections.emptyList();
-            } else {
-                sources = acceptedChunks.stream()
-                        .map(RetrievedChunk::getDocumentName)
-                        .filter(Objects::nonNull)
-                        .distinct()
-                        .collect(Collectors.toList());
-            }
+            List<AttachmentDto> attachments = chatAttachmentResolverService.resolveAttachments(acceptedChunks, answer);
+            List<String> sources = chatAttachmentResolverService.resolveSources(acceptedChunks, answer);
 
             return ChatResponse.builder()
                     .answer(answer)
@@ -264,40 +159,5 @@ public class ChatServiceV2 {
             }
         }
         return question;
-    }
-
-    boolean isSourceCited(String docName, Set<String> citedSources) {
-        if (docName == null || citedSources == null || citedSources.isEmpty()) {
-            return false;
-        }
-        String normalizedDoc = docName.trim().toLowerCase();
-        
-        // Base name without extension (e.g., "images" for "images.docx")
-        String docBase = normalizedDoc;
-        if (normalizedDoc.contains(".")) {
-            docBase = normalizedDoc.substring(0, normalizedDoc.lastIndexOf('.'));
-        }
-
-        for (String cited : citedSources) {
-            String normalizedCited = cited.trim().toLowerCase();
-            if (normalizedCited.isEmpty()) {
-                continue;
-            }
-
-            // Base name of cited source (e.g., "images" if they cited "images.docx")
-            String citedBase = normalizedCited;
-            if (normalizedCited.contains(".")) {
-                citedBase = normalizedCited.substring(0, normalizedCited.lastIndexOf('.'));
-            }
-
-            // Perform direct comparison, base name comparison, or containment checks
-            if (normalizedDoc.equals(normalizedCited) || 
-                docBase.equals(citedBase) ||
-                normalizedDoc.contains(normalizedCited) ||
-                normalizedCited.contains(normalizedDoc)) {
-                return true;
-            }
-        }
-        return false;
     }
 }
