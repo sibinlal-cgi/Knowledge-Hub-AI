@@ -121,6 +121,26 @@ public class ChatServiceV2 {
             List<AttachmentDto> attachments = new ArrayList<>();
             List<String> sources = new ArrayList<>();
 
+            // Extract cited sources from LLM's answer to align images and citations
+            Set<String> citedSources = new HashSet<>();
+            Pattern sourcePattern = Pattern.compile("\\[source:\\s*(.*?)\\]", Pattern.CASE_INSENSITIVE);
+            Matcher sourceMatcher = sourcePattern.matcher(answer);
+            while (sourceMatcher.find()) {
+                String sourcesList = sourceMatcher.group(1);
+                if (sourcesList != null && !sourcesList.trim().equalsIgnoreCase("none")) {
+                    String[] parts = sourcesList.split(",");
+                    for (String part : parts) {
+                        String trimmed = part.trim().toLowerCase();
+                        if (!trimmed.isEmpty()) {
+                            citedSources.add(trimmed);
+                        }
+                    }
+                }
+            }
+            boolean hasCitations = !citedSources.isEmpty();
+            boolean hasSourceTag = answer.toLowerCase().contains("[source:");
+            log.info("DEBUG-TRACE: Parsed cited sources from LLM answer: hasCitations={}, citedSources={}", hasCitations, citedSources);
+
             // ── Deterministic, Context-Driven Attachment Resolution ───────────────────
             // Extract the authentic image UUIDs directly from the accepted chunks' text,
             // bypassing fragile query keyword matching and database join queries entirely.
@@ -128,6 +148,17 @@ public class ChatServiceV2 {
             Pattern markerPattern = Pattern.compile("\\[IMG_LOC_ID:([a-fA-F0-9\\-]{36})\\]");
 
             for (RetrievedChunk chunk : acceptedChunks) {
+                // If LLM cited specific sources, only extract images from those cited sources.
+                // If LLM explicitly cited [source: none], do not attach any images.
+                // If LLM completely failed to output a [source: ...] tag, fallback to all accepted chunks.
+                if (hasCitations) {
+                    if (!isSourceCited(chunk.getDocumentName(), citedSources)) {
+                        continue;
+                    }
+                } else if (hasSourceTag) {
+                    continue; // Explicit [source: none] -> skip attaching images
+                }
+
                 if (chunk.getContent() != null) {
                     Matcher matcher = markerPattern.matcher(chunk.getContent());
                     while (matcher.find()) {
@@ -170,11 +201,22 @@ public class ChatServiceV2 {
                 }
             }
 
-            sources = acceptedChunks.stream()
-                    .map(RetrievedChunk::getDocumentName)
-                    .filter(Objects::nonNull)
-                    .distinct()
-                    .collect(Collectors.toList());
+            if (hasCitations) {
+                sources = acceptedChunks.stream()
+                        .map(RetrievedChunk::getDocumentName)
+                        .filter(Objects::nonNull)
+                        .filter(docName -> isSourceCited(docName, citedSources))
+                        .distinct()
+                        .collect(Collectors.toList());
+            } else if (hasSourceTag) {
+                sources = Collections.emptyList();
+            } else {
+                sources = acceptedChunks.stream()
+                        .map(RetrievedChunk::getDocumentName)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .collect(Collectors.toList());
+            }
 
             return ChatResponse.builder()
                     .answer(answer)
@@ -222,5 +264,40 @@ public class ChatServiceV2 {
             }
         }
         return question;
+    }
+
+    boolean isSourceCited(String docName, Set<String> citedSources) {
+        if (docName == null || citedSources == null || citedSources.isEmpty()) {
+            return false;
+        }
+        String normalizedDoc = docName.trim().toLowerCase();
+        
+        // Base name without extension (e.g., "images" for "images.docx")
+        String docBase = normalizedDoc;
+        if (normalizedDoc.contains(".")) {
+            docBase = normalizedDoc.substring(0, normalizedDoc.lastIndexOf('.'));
+        }
+
+        for (String cited : citedSources) {
+            String normalizedCited = cited.trim().toLowerCase();
+            if (normalizedCited.isEmpty()) {
+                continue;
+            }
+
+            // Base name of cited source (e.g., "images" if they cited "images.docx")
+            String citedBase = normalizedCited;
+            if (normalizedCited.contains(".")) {
+                citedBase = normalizedCited.substring(0, normalizedCited.lastIndexOf('.'));
+            }
+
+            // Perform direct comparison, base name comparison, or containment checks
+            if (normalizedDoc.equals(normalizedCited) || 
+                docBase.equals(citedBase) ||
+                normalizedDoc.contains(normalizedCited) ||
+                normalizedCited.contains(normalizedDoc)) {
+                return true;
+            }
+        }
+        return false;
     }
 }
