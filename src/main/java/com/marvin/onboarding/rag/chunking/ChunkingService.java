@@ -31,7 +31,7 @@ public class ChunkingService {
         Optional<DocumentMetadata> documentEntity = documentMetadataRepository.findByDocumentId(document.documentId());
         if (documentEntity.isEmpty()) throw new CustomDocumentException("Could not find the document");
         
-        IChunkingStrategy strategy = chunkingStrategyFactory.getChunkingStrategy(ChunkingType.RECURSIVE);
+        IChunkingStrategy strategy = chunkingStrategyFactory.getChunkingStrategy(ChunkingType.ONBOARDING);
         List<TextChunk> documentChunks = strategy.getChunks(document);
         return chunkPersistenceService.saveChunksWithImages(
                 document.documentId(), document.documentName(), documentChunks, extractedImages);

@@ -99,6 +99,8 @@ public class ChunkPersistenceService {
         // ── 2. High-Performance Text Mapping & Coordinate Stripping ─────────
         List<DocumentChunk> chunksToSave = new ArrayList<>(chunks.size());
         Map<DocumentChunk, List<UUID>> chunkToImageMappings = new HashMap<>();
+        
+        DocumentChunk previousChunk = null;
         int index = 0;
 
         for (TextChunk tc : chunks) {
@@ -118,23 +120,50 @@ public class ChunkPersistenceService {
                 }
             }
 
-            // Preserve the coordinate markers completely in the stored chunk text to act as the inline binder
-            String cleanText = rawText;
-            
-            // Collapse redundant consecutive newlines
-            cleanText = cleanText.replaceAll("\\n{3,}", "\n\n").trim();
+            // Strip coordinate markers to verify if this chunk contains actual text
+            String strippedText = rawText.replaceAll("\\[IMG_LOC_ID:[a-fA-F0-9\\-]{36}\\]", "").trim();
+            strippedText = strippedText.replaceAll("\\n{3,}", "\n\n").trim();
 
-            if (cleanText.isEmpty()) {
-                continue; // Skip chunk if it contains only stripped markers
+            if (strippedText.isEmpty()) {
+                // This is an empty/image-only page!
+                if (!mappedImageIdsInChunk.isEmpty()) {
+                    if (previousChunk != null) {
+                        // 1. PROPAGATION: Append its image markers and IDs directly to the previous text chunk!
+                        previousChunk.setChunkText(previousChunk.getChunkText() + "\n\n" + rawText);
+                        
+                        List<UUID> existingPrevMappings = chunkToImageMappings.computeIfAbsent(previousChunk, k -> new ArrayList<>());
+                        for (UUID imgId : mappedImageIdsInChunk) {
+                            if (!existingPrevMappings.contains(imgId)) {
+                                existingPrevMappings.add(imgId);
+                            }
+                        }
+                        log.info("RAG-SMART-ALIGN: Propagated Page-Break Image IDs {} back to previous Text Chunk ID {}.", mappedImageIdsInChunk, previousChunk.getId());
+                    } else {
+                        // 2. DEFENSIVE GUARD: First page is image-only (Cover page). Use a silent placeholder.
+                        DocumentChunk coverChunk = new DocumentChunk(
+                                documentId,
+                                tc.docVersion(),
+                                index++,
+                                "[Visual Cover Page Illustration] \n\n" + rawText,
+                                ChecksumUtil.calculateCheckSum("[Visual Cover Page Illustration]"),
+                                UUID.randomUUID(),
+                                documentName
+                        );
+                        chunksToSave.add(coverChunk);
+                        chunkToImageMappings.put(coverChunk, mappedImageIdsInChunk);
+                        previousChunk = coverChunk;
+                    }
+                }
+                continue; // Skip creating a new separate empty chunk!
             }
 
-            String checksum = ChecksumUtil.calculateCheckSum(cleanText);
-
+            // Standard text-rich chunk processing
+            String checksum = ChecksumUtil.calculateCheckSum(rawText);
             DocumentChunk documentChunk = new DocumentChunk(
                     documentId,
                     tc.docVersion(),
                     index++,
-                    cleanText,
+                    rawText,
                     checksum,
                     UUID.randomUUID(),
                     documentName
@@ -144,6 +173,7 @@ public class ChunkPersistenceService {
             if (!mappedImageIdsInChunk.isEmpty()) {
                 chunkToImageMappings.put(documentChunk, mappedImageIdsInChunk);
             }
+            previousChunk = documentChunk;
         }
 
         if (chunksToSave.isEmpty()) {

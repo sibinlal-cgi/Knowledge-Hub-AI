@@ -30,8 +30,8 @@ public class ContextBuilder {
             String content = chunk.getContent();
             String sourceName = chunk.getDocumentName();
             
-            // Single source of truth: filter results where score is less than 0.5
-            if (chunk.getScore() < 0.5) continue; 
+            // Single source of truth: filter results where score is less than 0.58
+            if (chunk.getScore() < 0.58) continue;
             
             // Strip any [IMG_LOC_ID:uuid] markers from the text content before sending to LLM
             String cleanContent = content != null ? content.replaceAll("\\[IMG_LOC_ID:[a-fA-F0-9\\-]{36}\\]", "").trim() : "";
