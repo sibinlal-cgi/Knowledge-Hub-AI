@@ -29,6 +29,7 @@ public class ChatServiceV2 {
     private final ChatMessageRepository chatMessageRepository;
     private final UserRepository userRepository;
     private final ChatAttachmentResolverService chatAttachmentResolverService;
+    private final ChatQueryReformulator chatQueryReformulator;
 
     private static final Set<String> GREETINGS = Set.of(
             "hi", "hello", "hey", "good morning", "good afternoon", "greetings", "hi there", "hello there"
@@ -47,7 +48,7 @@ public class ChatServiceV2 {
             String normalizedQuestion = question.trim().toLowerCase().replaceAll("[^a-zA-Z ]", "");
             if (GREETINGS.contains(normalizedQuestion)) {
                 log.info("Conversational greeting detected. Bypassing database search.");
-                
+
                 String answer = "Hello! I'm MARV1N's onboarding assistant. How can I help you today?";
                 chatMessageRepository.save(new ChatMessage(user, "user", question));
                 chatMessageRepository.save(new ChatMessage(user, "assistant", answer));
@@ -61,9 +62,8 @@ public class ChatServiceV2 {
 
             List<ChatMessage> chronologicalHistory = getChatHistory(user);
 
-            // Build history-aware search query
-            String searchQuery = buildSearchQuery(question, chronologicalHistory);
-
+            // Build history-aware search query using our refactored reformulator
+            String searchQuery = chatQueryReformulator.reformulate(question, chronologicalHistory);
             // Perform Semantic Search
             SemanticSearchResponse searchResponse = semanticSearchService.search(searchQuery);
 
@@ -146,50 +146,5 @@ public class ChatServiceV2 {
         if (question == null || question.isBlank()) {
             throw new IllegalArgumentException("Query cant be empty");
         }
-    }
-
-    private String buildSearchQuery(String question, List<ChatMessage> history) {
-        if (history == null || history.isEmpty()) {
-            return question;
-        }
-
-        // Format history for the LLM rewriter
-        StringBuilder historyStr = new StringBuilder();
-        for (ChatMessage msg : history) {
-            String role = msg.getRole() != null ? msg.getRole().toUpperCase() : "UNKNOWN";
-            historyStr.append(role).append(": ").append(msg.getMessage()).append("\n");
-        }
-
-        String prompt = """
-                Given the following conversation history and a latest user question, determine if the latest question is a follow-up or references previous context.
-                If it is a follow-up, reformulate it into a standalone question that can be understood without the conversation history.
-                If it is a new, unrelated topic or is already self-contained, return the latest user question exactly as-is.
-                
-                Do not answer the question. Only output the standalone query.
-                Do not add any explanations, preambles, or labels.
-                
-                CONVERSATION HISTORY:
-                %s
-                
-                LATEST USER QUESTION:
-                %s
-                
-                STANDALONE QUESTION:
-                """.formatted(historyStr.toString(), question);
-
-        try {
-            LlmResponse response = llmService.generate(LlmRequest.builder()
-                    .prompt(prompt)
-                    .build());
-            if (response != null && response.getAnswer() != null && !response.getAnswer().isBlank()) {
-                String rewritten = response.getAnswer().trim();
-                log.info("DEBUG-TRACE: Original question: '{}' | Rewritten search query: '{}'", question, rewritten);
-                return rewritten;
-            }
-        } catch (Exception e) {
-            log.warn("Failed to reformulate question using LLM, falling back to original question", e);
-        }
-
-        return question;
     }
 }
