@@ -17,7 +17,7 @@ public class GeminiService {
     @Value("${gemini.base.url}")
     private String baseUrl;
 
-    @Value("${gemini.model:gemini-2.5-flash}")
+    @Value("${gemini.model:gemini-3.5-flash}")
     private String model;
 
     @Value("${onboarding.context.maxchars:4000}")
