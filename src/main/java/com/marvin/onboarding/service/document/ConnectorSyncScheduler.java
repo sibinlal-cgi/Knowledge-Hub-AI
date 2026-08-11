@@ -15,7 +15,7 @@ import java.util.List;
  * they are automatically discovered and scheduled without modifying this class.
  */
 @Configuration
-@EnableScheduling
+//@EnableScheduling
 @RequiredArgsConstructor
 @Slf4j
 public class ConnectorSyncScheduler {
@@ -28,8 +28,8 @@ public class ConnectorSyncScheduler {
      * Default initial delay: 1 minute (60,000 milliseconds) after system boot
      */
     @Scheduled(
-        fixedRateString = "${sharepoint.sync.rate-ms:3600000}", 
-        initialDelayString = "${sharepoint.sync.initial-delay-ms:60000}"
+            fixedRateString = "${sharepoint.sync.rate-ms:259200000}",
+            initialDelayString = "${sharepoint.sync.initial-delay-ms:60000}"
     )
     public void executeSynchronization() {
         log.info("ConnectorSyncScheduler - Triggering sync on {} registered connectors.", connectors.size());

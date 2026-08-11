@@ -33,7 +33,13 @@ public class EmbeddingServiceV2 {
                     chunks.subList(i, Math.min(i + batchSize, chunks.size()));
 
             List<TextSegment> segments = batch.stream()
-                    .map(chunk -> TextSegment.from(chunk.getChunkText()))
+                    .map(chunk -> {
+                        // Strip image coordinate markers completely in-memory to ensure zero vector embedding noise
+                        String textToEmbed = chunk.getChunkText().replaceAll("\\[IMG_LOC_ID:[a-fA-F0-9\\-]{36}\\]", "");
+                        // Collapse redundant spaces and format nicely
+                        textToEmbed = textToEmbed.replaceAll("\\s+", " ").trim();
+                        return TextSegment.from(textToEmbed);
+                    })
                     .toList();
 
             List<Embedding> embeddings =

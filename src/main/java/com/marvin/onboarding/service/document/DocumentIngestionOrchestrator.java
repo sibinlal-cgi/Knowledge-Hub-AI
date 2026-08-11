@@ -6,55 +6,23 @@ import com.marvin.onboarding.model.DocumentStatus;
 import com.marvin.onboarding.model.SourceDocument;
 import com.marvin.onboarding.rag.embedding.EmbeddingOrchestrator;
 import com.marvin.onboarding.rag.chunking.ChunkingService;
+import com.marvin.onboarding.repository.VectorDocumentRepository;
+import com.marvin.onboarding.rag.vectorstore.InMemoryVectorStore;
 import com.marvin.onboarding.rag.model.VectorDocument;
 import com.marvin.onboarding.rag.model.VectorDocumentEntity;
-import com.marvin.onboarding.rag.vectorstore.InMemoryVectorStore;
-import com.marvin.onboarding.repository.DocumentChunkRepository;
-import com.marvin.onboarding.repository.DocumentMetadataRepository;
-import com.marvin.onboarding.repository.VectorDocumentRepository;
-import com.marvin.onboarding.util.ChecksumUtil;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
- * Core document ingestion service.
- * <p>
- * RESPONSIBILITY: Orchestrates the full ingestion pipeline.
- * Delegates to:
- * - FileParserUtil     → text extraction
- * - ChecksumUtil       → SHA-256 checksums
- * - ChunkingService    → chunking (reused, unchanged)
- * - EmbeddingService   → embedding generation
- * - InMemoryVectorStore→ RAM storage for fast retrieval
- * <p>
- * FLOW:
- * 1.  Validate file
- * 2.  Extract text
- * 3.  Generate file checksum (SHA-256)
- * 4.  Duplicate document check → reject if same checksum exists
- * 5.  Create document version (new or increment)
- * 6.  Save DocumentMetadata (status: PROCESSING)
- * 7.  Chunk text using ChunkingService
- * 8.  For each chunk:
- * a. Generate chunk checksum (SHA-256)
- * b. Check duplicate chunk → reuse embedding if exists
- * c. Save to document_chunks
- * d. Generate embedding (only if new chunk)
- * e. Save to vector_documents
- * f. Add to InMemoryVectorStore
- * 9.  Mark DocumentMetadata as READY
- * 10. Return IngestionResult
+ * Core document ingestion orchestrator updated for Visual RAG original image extraction and attachment mapping.
  */
 @Service
 @RequiredArgsConstructor
@@ -68,16 +36,6 @@ public class DocumentIngestionOrchestrator {
     private final DocumentStatusService documentStatusService;
     private final EmbeddingOrchestrator embeddingOrchestrator;
 
-    // =========================================================================
-    // STARTUP — load from DB only, zero API calls
-    // =========================================================================
-
-    /**
-     * On every app startup:
-     * Load all latest-version embeddings from PostgreSQL → RAM.
-     * No chunking, no embedding API calls.
-     * Chatbot works immediately after startup.
-     */
     @PostConstruct
     public void loadEmbeddingsOnStartup() {
         log.info("\n" + "=".repeat(60));
@@ -95,15 +53,10 @@ public class DocumentIngestionOrchestrator {
                 vectorStore.add(new VectorDocument(
                         entity.getChunkText(), entity.getSource(), embedding));
             }
-            log.info("Loaded " + entities.size()
-                    + " chunks into RAM. Chatbot ready!");
+            log.info("Loaded {} chunks into RAM. Chatbot ready!", entities.size());
         }
         log.info("=".repeat(60) + "\n");
     }
-
-    // =========================================================================
-    // RELOAD — refresh RAM from DB without re-embedding
-    // =========================================================================
 
     public int reloadFromDB() {
         vectorStore.clear();
@@ -113,28 +66,24 @@ public class DocumentIngestionOrchestrator {
             vectorStore.add(new VectorDocument(
                     entity.getChunkText(), entity.getSource(), embedding));
         }
-        log.info("Reloaded " + vectorStore.getDocumentCount()
-                + " chunks from DB into RAM");
+        log.info("Reloaded {} chunks from DB into RAM", vectorStore.getDocumentCount());
         return vectorStore.getDocumentCount();
     }
 
-    // =========================================================================
-    // MAIN INGESTION — called via POST /api/documents/ingest
-    // =========================================================================
-
     public IngestionResult ingest(MultipartFile file) {
-
         UUID documentId = null;
         try {
-            SourceDocument sourceDocument = documentUploadService.processDocument(file);
+            // Unified extraction point - extracts both text and images in one step
+            DocumentUploadService.ProcessedUpload upload = documentUploadService.processDocumentWithImages(file);
+            SourceDocument sourceDocument = upload.getSourceDocument();
             documentId = sourceDocument.documentId();
 
-            List<DocumentChunk> chunkTexts = chunkingService.chunkDocument(sourceDocument);
+            // Slices document into chunks and maps associated images dynamically
+            List<DocumentChunk> chunkTexts = chunkingService.chunkDocumentWithImages(sourceDocument, upload.getExtractedImages());
             log.info("------------------Created " + chunkTexts.size() + " chunks-----------");
 
             embeddingOrchestrator.processEmbeddingsAsync(documentId, chunkTexts);
 
-            // Todo: Enable JPA auditing
             documentStatusService.updateDocumentStatus(documentId, DocumentStatus.READY);
 
             log.info("\n" + "=".repeat(60));
@@ -145,16 +94,10 @@ public class DocumentIngestionOrchestrator {
                     documentId, sourceDocument.documentName(), sourceDocument.version(), sourceDocument.checkSum(),
                     chunkTexts.size(), 1, 1);
         } catch (Exception ex) {
-            log.error("Unable to proceed with document ingestion:" + ex.toString());
+            log.error("Unable to proceed with document ingestion: ", ex);
             if (documentId != null) documentStatusService.updateDocumentStatus(documentId, DocumentStatus.FAILED);
-            throw new CustomDocumentException("Unable to proceed with document ingestion");
+            throw new CustomDocumentException("Unable to proceed with document ingestion: " + ex.getMessage(), ex);
         }
-    }
-
-    private String serializeEmbedding(List<Double> embedding) {
-        return embedding.stream()
-                .map(String::valueOf)
-                .collect(Collectors.joining(","));
     }
 
     private List<Double> deserializeEmbedding(String json) {
