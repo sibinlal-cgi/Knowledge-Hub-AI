@@ -127,6 +127,8 @@ public class ContextBuilder {
 
     8. Use CONVERSATION HISTORY for follow-up questions and context understanding.
 
+    9. When the CONTEXT contains a URL associated with a resource, preserve the exact URL when mentioning that resource. Format the resource name as a Markdown link using that exact URL. Never invent, modify, shorten, or replace URLs. Do not create a link when no URL is provided in the CONTEXT.
+
     ---------------------
     CONVERSATION HISTORY:
     %s

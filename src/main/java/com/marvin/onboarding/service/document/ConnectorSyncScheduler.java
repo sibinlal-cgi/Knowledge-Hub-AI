@@ -15,7 +15,7 @@ import java.util.List;
  * they are automatically discovered and scheduled without modifying this class.
  */
 @Configuration
-//@EnableScheduling
+@EnableScheduling
 @RequiredArgsConstructor
 @Slf4j
 public class ConnectorSyncScheduler {
