@@ -1,3 +1,12 @@
+// -------------------- Markdown & Link Config --------------------
+const renderer = new marked.Renderer();
+renderer.link = (href, title, text) => {
+  const cleanHref = href.href || href;
+  const cleanText = text || href.text || cleanHref;
+  return `<a href="${cleanHref}" target="_blank" rel="noopener noreferrer">${cleanText}</a>`;
+};
+marked.setOptions({ renderer });
+
 // -------------------- Authentication --------------------
 if (!localStorage.getItem("chatUser")) {
     window.location.href = "/login.html";
