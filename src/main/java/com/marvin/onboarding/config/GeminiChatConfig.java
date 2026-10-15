@@ -7,6 +7,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.Duration;
+
 @Configuration
 @ConditionalOnProperty(name = "llm.provider", havingValue = "gemini")
 public class GeminiChatConfig {
@@ -23,6 +25,12 @@ public class GeminiChatConfig {
     @Value("${gemini.maxTokens}")
     private Integer maxTokens;
 
+    @Value("${gemini.timeout-seconds:60}")
+    private Integer timeoutSeconds;
+
+    @Value("${gemini.max-retries:2}")
+    private Integer maxRetries;
+
     @Bean
     ChatLanguageModel chatLanguageModel() {
         return GoogleAiGeminiChatModel.builder()
@@ -30,6 +38,8 @@ public class GeminiChatConfig {
                 .modelName(model)
                 .temperature(temparature)
                 .maxOutputTokens(maxTokens)
+                .timeout(Duration.ofSeconds(timeoutSeconds))
+                .maxRetries(maxRetries)
                 .build();
     }
 
