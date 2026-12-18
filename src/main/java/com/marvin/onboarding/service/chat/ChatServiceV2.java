@@ -13,6 +13,7 @@ import com.marvin.onboarding.service.search.SemanticSearchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +31,7 @@ public class ChatServiceV2 {
     private final UserRepository userRepository;
     private final ChatAttachmentResolverService chatAttachmentResolverService;
     private final ChatQueryReformulator chatQueryReformulator;
+    private final BCryptPasswordEncoder passwordEncoder;
 
     private static final Set<String> GREETINGS = Set.of(
             "hi", "hello", "hey", "good morning", "good afternoon", "greetings", "hi there", "hello there"
@@ -38,11 +40,12 @@ public class ChatServiceV2 {
     @Transactional
     public ChatResponse chat(String username, String question) {
         try {
+            validateUsername(username);
             validateQuestion(question);
 
-            // Fetch User
+            // Fetch User (created on first chat for clients like the Launchpad platform)
             User user = userRepository.findByUsername(username)
-                    .orElseThrow(() -> new CustomOnboardingException("User not found: " + username));
+                    .orElseGet(() -> registerChatUser(username));
 
             // Fast-Path conversational greetings
             String normalizedQuestion = question.trim().toLowerCase().replaceAll("[^a-zA-Z ]", "");
@@ -140,6 +143,22 @@ public class ChatServiceV2 {
                 .sources(Collections.emptyList())
                 .attachments(Collections.emptyList())
                 .build();
+    }
+
+    /**
+     * Users arriving from external clients (e.g. the Launchpad platform) are registered on their first chat.
+     * The password is a random hash nobody knows, so the account can't be used to log in.
+     */
+    private User registerChatUser(String username) {
+        log.info("Creating chat user on first message: {}", username);
+        String unusablePassword = passwordEncoder.encode(UUID.randomUUID().toString());
+        return userRepository.save(new User(username, unusablePassword, "USER"));
+    }
+
+    private void validateUsername(String username) {
+        if (username == null || username.isBlank()) {
+            throw new IllegalArgumentException("Username cant be empty");
+        }
     }
 
     private void validateQuestion(String question) {
